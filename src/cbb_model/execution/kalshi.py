@@ -121,6 +121,7 @@ def fetch_kalshi_cbb_markets(
                     mt = re.match(r"^(.+?)\s+wins\s+by\s+over\s+", title, re.I)
                     if mt:
                         team_in_title = mt.group(1).strip()
+                slug = "mens-college-basketball-total-points" if kind == "total" else "mens-college-basketball-spread"
                 out[kind].append(
                     {
                         "ticker": str(m.get("ticker") or ""),
@@ -137,13 +138,23 @@ def fetch_kalshi_cbb_markets(
                         "mid_yes": mid_yes,
                         "spread": spread,
                         "volume": round(vol, 1),
-                        "url": f"https://kalshi.com/markets/{series.lower()}/mens-college-basketball-{kind}/{et.lower()}",
+                        "url": f"https://kalshi.com/markets/{series.lower()}/{slug}/{et.lower()}",
                     }
                 )
             cursor = body.get("cursor")
             if not cursor or not markets:
                 break
     return out
+
+
+def _kalshi_order_url(base_url: str, ticker: str, contract_side: str) -> str:
+    tk = str(ticker or "").strip()
+    if not tk:
+        return base_url
+    sd = str(contract_side or "").strip().lower()
+    side_q = f"&op_side=buy&op_order_side={sd}&op_order_type=dollars" if sd in {"yes", "no"} else ""
+    sep = "&" if "?" in base_url else "?"
+    return f"{base_url}{sep}op_market_ticker={tk}{side_q}"
 
 
 def _team_match_score(espn_names: list[str], kalshi_team_norm: str, event_ticker_suffix: str) -> int:
@@ -286,7 +297,7 @@ def match_kalshi_markets_to_games(
                     {
                         "ticker": r["ticker"],
                         "event_ticker": r["event_ticker"],
-                        "url": r["url"],
+                        "url": _kalshi_order_url(r["url"], r["ticker"], side_pick),
                         "contract_side": side_pick,
                         "label": line_label,
                         "strike": r["strike"],
@@ -341,7 +352,7 @@ def match_kalshi_markets_to_games(
                     {
                         "ticker": r["ticker"],
                         "event_ticker": r["event_ticker"],
-                        "url": r["url"],
+                        "url": _kalshi_order_url(r["url"], r["ticker"], side_pick),
                         "contract_side": side_pick,
                         "label": label,
                         "strike": r["strike"],

@@ -992,18 +992,47 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       return "";
     }
 
+    const CBB_KALSHI_BROWSE_URL = "https://kalshi.com/category/sports/basketball/ncaa-basketball-m/games";
+
+    function buildCbbKalshiUrl(ka) {
+      if (!ka) return CBB_KALSHI_BROWSE_URL;
+      const tk = String(ka.ticker || "").trim();
+      const etRaw = String(ka.event_ticker || "").trim();
+      const side = String(ka.contract_side || "").trim().toLowerCase();
+      if (tk && tk.includes("-")) {
+        const parts = tk.split("-");
+        const series = parts[0].toLowerCase();
+        const ev = (etRaw || parts.slice(0, 2).join("-")).toLowerCase();
+        const slug = series === "kxncaambtotal"
+          ? "mens-college-basketball-total-points"
+          : (series === "kxncaambspread" ? "mens-college-basketball-spread" : "mens-college-basketball-game");
+        const sideQ = (side === "yes" || side === "no") ? `&op_side=buy&op_order_side=${side}&op_order_type=dollars` : "";
+        return `https://kalshi.com/markets/${encodeURIComponent(series)}/${slug}/${encodeURIComponent(ev)}?op_market_ticker=${encodeURIComponent(tk)}${sideQ}`;
+      }
+      if (ka.url) {
+        return String(ka.url).replace("/mens-college-basketball-total/", "/mens-college-basketball-total-points/");
+      }
+      return CBB_KALSHI_BROWSE_URL;
+    }
+
     function venueCellBtnHtml(venue, nv, ka, fallbackSearch="") {
+      const targetAttr = IS_MOBILE_UA ? "" : ' target="_blank" rel="noopener noreferrer"';
       if (venue === "kalshi") {
-        if (ka && ka.url) {
+        if (ka && (ka.ticker || ka.url)) {
           const pxC = Math.round(Number(ka.entry_price || 0.5) * 100);
-          return `<a class="venue-badge-kalshi" href="${esc(ka.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(ka.label)} @ ${pxC}c (${fmtSign(ka.net_ev_pct,1)}% net EV)">Kalshi ${pxC}&cent; &#8599;</a>`;
+          const kHref = buildCbbKalshiUrl(ka);
+          return `<a class="venue-badge-kalshi" href="${esc(kHref)}"${targetAttr} onclick="event.stopPropagation()" title="${esc(ka.label)} @ ${pxC}c (${fmtSign(ka.net_ev_pct,1)}% net EV)">Kalshi ${pxC}&cent; &#8599;</a>`;
         }
-        return `<a class="venue-badge-kalshi" href="https://kalshi.com/markets/kxncaambspread" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="opacity:0.65;" title="Browse Kalshi Men's CBB markets">Kalshi &#8599;</a>`;
+        return `<a class="venue-badge-kalshi" href="${CBB_KALSHI_BROWSE_URL}"${targetAttr} onclick="event.stopPropagation()" style="opacity:0.65;" title="Browse Kalshi Men's CBB games (${esc(fallbackSearch)})">Kalshi &#8599;</a>`;
       }
       if (nv && nv.url) {
-        return `<a class="venue-badge-novig" href="${esc(nv.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(nv.label)} (${fmtOdds(nv.american_odds)}, ${fmtSign(nv.net_ev_pct,1)}% net EV)">Novig &#8599;</a>`;
+        const nvHref = (IS_MOBILE_UA && nv.outcome_id)
+          ? `novigapp://events/${nv.outcome_id}/novig/${FLAT_STAKE}`
+          : nv.url;
+        return `<a class="venue-badge-novig" href="${esc(nvHref)}"${targetAttr} onclick="event.stopPropagation()" title="${esc(nv.label)} (${fmtOdds(nv.american_odds)}, ${fmtSign(nv.net_ev_pct,1)}% net EV)">Novig &#8599;</a>`;
       }
-      return `<a class="venue-badge-novig" href="https://novig.com/markets" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="opacity:0.65;" title="Open Novig CBB markets (${esc(fallbackSearch)})">Novig &#8599;</a>`;
+      const nvFallback = IS_MOBILE_UA ? "novigapp://" : "https://novig.com";
+      return `<a class="venue-badge-novig" href="${nvFallback}"${targetAttr} onclick="event.stopPropagation()" style="opacity:0.65;" title="Open Novig CBB markets (${esc(fallbackSearch)})">Novig &#8599;</a>`;
     }
 
     function resolveMarketRow(g, market) {
@@ -1580,12 +1609,13 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       const evNoteHtml = evPct < 0
         ? `<div class="fs-11 text-amber" style="padding:4px 2px 0;">Standard +140 teaser requires &gt;74.7% per leg to break even &mdash; PASS unless boosted or priced better on exchange.</div>`
         : "";
+      const targetAttr = IS_MOBILE_UA ? "" : ' target="_blank" rel="noopener noreferrer"';
       const slipHref = venue === "kalshi"
-        ? "https://kalshi.com/markets/kxncaambspread"
-        : (teaser.legs.find(l => l.novig_url)?.novig_url || "https://novig.com/markets");
+        ? CBB_KALSHI_BROWSE_URL
+        : (teaser.legs.find(l => l.novig_url)?.novig_url || (IS_MOBILE_UA ? "novigapp://" : "https://novig.com"));
       const slipBtnHtml = venue === "kalshi"
-        ? `<a href="${esc(slipHref)}" target="_blank" rel="noopener" class="btn btn-xs" style="width:100%;margin-top:6px;background:rgba(16,185,129,0.18);color:#a7f3d0;border:1px solid rgba(16,185,129,0.45);text-decoration:none;text-align:center;">Kalshi CBB Markets &#8599;</a>`
-        : `<a href="${esc(slipHref)}" target="_blank" rel="noopener" class="btn btn-xs btn-sky" style="width:100%;margin-top:6px;text-decoration:none;text-align:center;">Novig Slip &#8599;</a>`;
+        ? `<a href="${esc(slipHref)}"${targetAttr} class="btn btn-xs" style="width:100%;margin-top:6px;background:rgba(16,185,129,0.18);color:#a7f3d0;border:1px solid rgba(16,185,129,0.45);text-decoration:none;text-align:center;">Kalshi CBB Markets &#8599;</a>`
+        : `<a href="${esc(slipHref)}"${targetAttr} class="btn btn-xs btn-sky" style="width:100%;margin-top:6px;text-decoration:none;text-align:center;">Novig Slip &#8599;</a>`;
       listEl.innerHTML = legsHtml + evNoteHtml + slipBtnHtml;
 
       document.getElementById("teaserLiveOdds").textContent = fmtOdds(teaser.teaser_odds);

@@ -84,7 +84,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11BRESEVAN-EVAN36",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11BRESEVAN",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11bresevan",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11bresevan?op_market_ticker=KXNCAAMBSPREAD-26DEC11BRESEVAN-EVAN36&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "BRES +35.5",
         "strike": 35.5,
@@ -171,7 +171,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11DENUTSA-UTSA2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11DENUTSA",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11denutsa",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11denutsa?op_market_ticker=KXNCAAMBSPREAD-26DEC11DENUTSA-UTSA2&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "UTSA -1.5",
         "strike": 1.5,
@@ -187,7 +187,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11DENUTSA-145",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11DENUTSA",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11denutsa",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11denutsa?op_market_ticker=KXNCAAMBTOTAL-26DEC11DENUTSA-145&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNDER 144.5",
         "strike": 144.5,
@@ -482,7 +482,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11SCSTNKU-NKU4",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11SCSTNKU",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11scstnku",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11scstnku?op_market_ticker=KXNCAAMBSPREAD-26DEC11SCSTNKU-NKU4&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "SCST +3.5",
         "strike": 3.5,
@@ -498,7 +498,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11SCSTNKU-145",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11SCSTNKU",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11scstnku",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11scstnku?op_market_ticker=KXNCAAMBTOTAL-26DEC11SCSTNKU-145&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 144.5",
         "strike": 144.5,
@@ -621,7 +621,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11UNCGNCST-NCST31",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11UNCGNCST",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11uncgncst",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11uncgncst?op_market_ticker=KXNCAAMBSPREAD-26DEC11UNCGNCST-NCST31&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNCG +30.5",
         "strike": 30.5,
@@ -637,7 +637,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11UNCGNCST-142",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11UNCGNCST",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11uncgncst",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11uncgncst?op_market_ticker=KXNCAAMBTOTAL-26DEC11UNCGNCST-142&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 141.5",
         "strike": 141.5,
@@ -897,7 +897,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11TNSTWIU-TNST19",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11TNSTWIU",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11tnstwiu",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11tnstwiu?op_market_ticker=KXNCAAMBSPREAD-26DEC11TNSTWIU-TNST19&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "TNST -18.5",
         "strike": 18.5,
@@ -913,7 +913,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11TNSTWIU-142",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11TNSTWIU",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11tnstwiu",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11tnstwiu?op_market_ticker=KXNCAAMBTOTAL-26DEC11TNSTWIU-142&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 141.5",
         "strike": 141.5,
@@ -1036,7 +1036,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11NCCUDRKE-DRKE23",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11NCCUDRKE",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11nccudrke",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11nccudrke?op_market_ticker=KXNCAAMBSPREAD-26DEC11NCCUDRKE-DRKE23&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "NCCU +22.5",
         "strike": 22.5,
@@ -1052,7 +1052,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11NCCUDRKE-150",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11NCCUDRKE",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11nccudrke",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11nccudrke?op_market_ticker=KXNCAAMBTOTAL-26DEC11NCCUDRKE-150&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNDER 149.5",
         "strike": 149.5,
@@ -1175,7 +1175,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11TENNPUR-PUR2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11TENNPUR",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11tennpur",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11tennpur?op_market_ticker=KXNCAAMBSPREAD-26DEC11TENNPUR-PUR2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "TENN +1.5",
         "strike": 1.5,
@@ -1191,7 +1191,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11TENNPUR-125",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11TENNPUR",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11tennpur",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11tennpur?op_market_ticker=KXNCAAMBTOTAL-26DEC11TENNPUR-125&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 124.5",
         "strike": 124.5,
@@ -1342,7 +1342,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11WYOCSU-CSU2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11WYOCSU",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11wyocsu",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11wyocsu?op_market_ticker=KXNCAAMBSPREAD-26DEC11WYOCSU-CSU2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "WYO +1.5",
         "strike": 1.5,
@@ -1358,7 +1358,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11WYOCSU-149",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11WYOCSU",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11wyocsu",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11wyocsu?op_market_ticker=KXNCAAMBTOTAL-26DEC11WYOCSU-149&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 148.5",
         "strike": 148.5,
@@ -1618,7 +1618,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11WICHKSU-WICH2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11WICHKSU",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11wichksu",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11wichksu?op_market_ticker=KXNCAAMBSPREAD-26DEC11WICHKSU-WICH2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "KSU +1.5",
         "strike": 1.5,
@@ -1634,7 +1634,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11WICHKSU-147",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11WICHKSU",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11wichksu",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11wichksu?op_market_ticker=KXNCAAMBTOTAL-26DEC11WICHKSU-147&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 146.5",
         "strike": 146.5,
@@ -1757,7 +1757,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11LAMORST-ORST14",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11LAMORST",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11lamorst",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11lamorst?op_market_ticker=KXNCAAMBSPREAD-26DEC11LAMORST-ORST14&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "LAM +13.5",
         "strike": 13.5,
@@ -1773,7 +1773,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11LAMORST-166",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11LAMORST",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11lamorst",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11lamorst?op_market_ticker=KXNCAAMBTOTAL-26DEC11LAMORST-166&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNDER 165.5",
         "strike": 165.5,
@@ -1896,7 +1896,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11PVUSD-USD24",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11PVUSD",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11pvusd",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11pvusd?op_market_ticker=KXNCAAMBSPREAD-26DEC11PVUSD-USD24&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "PV +23.5",
         "strike": 23.5,
@@ -1912,7 +1912,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11PVUSD-134",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11PVUSD",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11pvusd",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11pvusd?op_market_ticker=KXNCAAMBTOTAL-26DEC11PVUSD-134&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 133.5",
         "strike": 133.5,
@@ -2035,7 +2035,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11UNIUCI-UCI5",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11UNIUCI",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11uniuci",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11uniuci?op_market_ticker=KXNCAAMBSPREAD-26DEC11UNIUCI-UCI5&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNI +4.5",
         "strike": 4.5,
@@ -2051,7 +2051,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11UNIUCI-152",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11UNIUCI",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11uniuci",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11uniuci?op_market_ticker=KXNCAAMBTOTAL-26DEC11UNIUCI-152&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNDER 151.5",
         "strike": 151.5,
@@ -2174,7 +2174,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC11MTSTSDSU-SDSU14",
         "event_ticker": "KXNCAAMBSPREAD-26DEC11MTSTSDSU",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11mtstsdsu",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec11mtstsdsu?op_market_ticker=KXNCAAMBSPREAD-26DEC11MTSTSDSU-SDSU14&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "SDSU -13.5",
         "strike": 13.5,
@@ -2190,7 +2190,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC11MTSTSDSU-140",
         "event_ticker": "KXNCAAMBTOTAL-26DEC11MTSTSDSU",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec11mtstsdsu",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec11mtstsdsu?op_market_ticker=KXNCAAMBTOTAL-26DEC11MTSTSDSU-140&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 139.5",
         "strike": 139.5,
@@ -2564,7 +2564,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12UNCGTWN-GTWN2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12UNCGTWN",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12uncgtwn",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12uncgtwn?op_market_ticker=KXNCAAMBSPREAD-26DEC12UNCGTWN-GTWN2&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "GTWN -1.5",
         "strike": 1.5,
@@ -4920,7 +4920,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12OKSTOKLA-OKST8",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12OKSTOKLA",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12okstokla",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12okstokla?op_market_ticker=KXNCAAMBSPREAD-26DEC12OKSTOKLA-OKST8&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OKST -7.5",
         "strike": 7.5,
@@ -4936,7 +4936,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12OKSTOKLA-150",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12OKSTOKLA",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12okstokla",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12okstokla?op_market_ticker=KXNCAAMBTOTAL-26DEC12OKSTOKLA-150&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 149.5",
         "strike": 149.5,
@@ -5779,7 +5779,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12SJUALA-SJU10",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12SJUALA",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12sjuala",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12sjuala?op_market_ticker=KXNCAAMBSPREAD-26DEC12SJUALA-SJU10&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "SJU -9.5",
         "strike": 9.5,
@@ -5795,7 +5795,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12SJUALA-166",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12SJUALA",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12sjuala",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12sjuala?op_market_ticker=KXNCAAMBTOTAL-26DEC12SJUALA-166&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 165.5",
         "strike": 165.5,
@@ -5990,7 +5990,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12LOUUK-UK2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12LOUUK",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12louuk",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12louuk?op_market_ticker=KXNCAAMBSPREAD-26DEC12LOUUK-UK2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "LOU +1.5",
         "strike": 1.5,
@@ -6006,7 +6006,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12LOUUK-148",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12LOUUK",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12louuk",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12louuk?op_market_ticker=KXNCAAMBTOTAL-26DEC12LOUUK-148&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 147.5",
         "strike": 147.5,
@@ -7425,7 +7425,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12MIATEX-MIA2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12MIATEX",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12miatex",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12miatex?op_market_ticker=KXNCAAMBSPREAD-26DEC12MIATEX-MIA2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "TEX +1.5",
         "strike": 1.5,
@@ -7441,7 +7441,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12MIATEX-154",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12MIATEX",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12miatex",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12miatex?op_market_ticker=KXNCAAMBTOTAL-26DEC12MIATEX-154&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 153.5",
         "strike": 153.5,
@@ -8960,7 +8960,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12KUCONN-CONN2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12KUCONN",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12kuconn",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12kuconn?op_market_ticker=KXNCAAMBSPREAD-26DEC12KUCONN-CONN2&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "KU +1.5",
         "strike": 1.5,
@@ -8976,7 +8976,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12KUCONN-150",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12KUCONN",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12kuconn",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12kuconn?op_market_ticker=KXNCAAMBTOTAL-26DEC12KUCONN-150&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "OVER 149.5",
         "strike": 149.5,
@@ -9891,7 +9891,7 @@
       "kalshi_spread": {
         "ticker": "KXNCAAMBSPREAD-26DEC12GONZCREI-GONZ2",
         "event_ticker": "KXNCAAMBSPREAD-26DEC12GONZCREI",
-        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12gonzcrei",
+        "url": "https://kalshi.com/markets/kxncaambspread/mens-college-basketball-spread/kxncaambspread-26dec12gonzcrei?op_market_ticker=KXNCAAMBSPREAD-26DEC12GONZCREI-GONZ2&op_side=buy&op_order_side=yes&op_order_type=dollars",
         "contract_side": "YES",
         "label": "GONZ -1.5",
         "strike": 1.5,
@@ -9907,7 +9907,7 @@
       "kalshi_total": {
         "ticker": "KXNCAAMBTOTAL-26DEC12GONZCREI-170",
         "event_ticker": "KXNCAAMBTOTAL-26DEC12GONZCREI",
-        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total/kxncaambtotal-26dec12gonzcrei",
+        "url": "https://kalshi.com/markets/kxncaambtotal/mens-college-basketball-total-points/kxncaambtotal-26dec12gonzcrei?op_market_ticker=KXNCAAMBTOTAL-26DEC12GONZCREI-170&op_side=buy&op_order_side=no&op_order_type=dollars",
         "contract_side": "NO",
         "label": "UNDER 169.5",
         "strike": 169.5,
