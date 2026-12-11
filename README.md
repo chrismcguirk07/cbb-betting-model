@@ -17,7 +17,10 @@ Live dashboard tab: `https://nba-prop-model-production.up.railway.app/cbb` (unif
 3. **Dual-Layer Modeling Engine (`src/cbb_model/models/spreads_totals.py`):**
    - **Layer 1 (Market-Free Originating Ensemble):** Ridge + Huber + Shallow Regularized LightGBM.
    - **Layer 2 (Pruned Market-Residual + Dynamic Volatility):** Regularized Ridge + Huber predicting `(actual - market_line)` with pace-scaled heteroscedastic Student-t (`df=10`) push-aware probabilities.
-4. **Live Exchange Pricing (`src/cbb_model/execution/`):**
+4. **Pre-Game ESPN BPI Consensus Confirmation & Trap-Rejection Gate (`src/cbb_model/data/bpi_loader.py`):**
+   - Pulls strictly pre-game ESPN Core `predictor` (`teamPredMov`, `matchupQuality` — `99.91%` historical coverage across `27,167` D1 games `2023–2027`, incorporating preseason transfer-portal & recruiting priors).
+   - **Ablation finding:** Stuffing BPI directly into the spread regression improved raw MAE (`9.215 -> 9.077`) but fired on `+1,003` marginal bets, diluting `-110` ROI (`+2.44% -> +1.75%`). Using BPI instead as a **Consensus Confirmation & Trap Filter** on top of clean V1 signals boosts Spread `EV ≥ 2.5%` from `53.66%` ATS (`+2.44%`) to **`56.13%` ATS (`+7.15%` `-110` / `+12.25%` `0%`, `+0.80–1.08 pts` CLV, 4/4 seasons)** while downgrading `⚠ BPI TRAP` plays (`51.05%` ATS, `-2.54%`) to `LEAN`.
+5. **Live Exchange Pricing (`src/cbb_model/execution/`):**
    - **Kalshi (`KXNCAAMBSPREAD` & `KXNCAAMBTOTAL`)** fee-adjusted net EV across liquid binary rungs.
    - **Novig V3 (`NCAAB`)** 0%-vig order-book pricing & direct event deep links.
    - **ESPN Live Scoreboard Open→Current Steam Tracking:** `FRESH LINE`, `STEAMING`, `STEAMED`, and `REVERSE MOVE` badges.
@@ -33,6 +36,10 @@ Monthly expanding-window walk-forward validation across 4 seasons (`2024`, `2025
 | **Spreads** | `EV ≥ 0%` | 9,204 (`4841-4363`) | `52.60%` (`51.6–53.6%`) | `+0.41%` | `+5.19%` | `+0.357 pts` (`63.0%`) | `0.2499` |
 | **Spreads** | `EV ≥ 2.5%` | 5,673 (`3044-2629`) | **`53.66%`** (`52.4–55.0%`) | **`+2.44%`** | **`+7.32%`** | **`+0.448 pts` (`66.0%`)** | `0.2496` |
 | **Spreads** | `EV ≥ 4.0%` | 4,084 (`2186-1898`) | `53.53%` (`52.0–55.1%`) | `+2.19%` | `+7.05%` | `+0.490 pts` (`67.3%`) | `0.2500` |
+| **Spreads + BPI Gate** | **`BPI Strong Agree (≥+1.5)`** | **1,502 (`843-659`)** | **`56.13%`** (`53.6–58.6%`) | **`+7.15%`** | **`+12.25%`** | **`+0.795 pts` (`73.6%`)** | **`0.2469`** |
+| **Spreads + BPI Gate** | **`Pure 2025–27 BPI Strong`** | **924 (`517-407`)** | **`55.95%`** (`52.7–59.1%`) | **`+6.82%`** | **`+11.90%`** | **`+1.077 pts` (`79.6%`)** | **`0.2476`** |
+| **Spreads + BPI Gate** | `BPI Agrees (>0)` | 2,681 (`1463-1218`) | **`54.57%`** (`52.7–56.5%`) | **`+4.18%`** | **`+9.14%`** | **`+0.676 pts` (`71.8%`)** | `0.2481` |
+| **Spreads + BPI Gate** | `⚠ BPI Trap (≤-2.5)` *(filtered)* | 999 (`510-489`) | `51.05%` (`48.0–54.1%`) | `-2.54%` | `+2.10%` | `+0.094 pts` (`54.4%`) | `0.2524` |
 | **Over/Unders** | `EV ≥ 0%` | 11,037 (`5875-5162`) | `53.23%` (`52.3–54.2%`) | `+1.62%` | `+6.46%` | `+0.806 pts` (`66.5%`) | `0.2496` |
 | **Over/Unders** | `EV ≥ 2.5%` | 7,697 (`4135-3562`) | **`53.72%`** (`52.6–54.8%`) | **`+2.56%`** | **`+7.44%`** | **`+0.928 pts` (`68.7%`)** | `0.2496` |
 | **Over/Unders** | `EV ≥ 6.0%` | 4,231 (`2283-1948`) | **`53.96%`** (`52.5–55.5%`) | **`+3.01%`** | **`+7.92%`** | **`+1.116 pts` (`70.9%`)** | `0.2501` |

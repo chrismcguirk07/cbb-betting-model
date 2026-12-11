@@ -383,6 +383,29 @@ def run_walk_forward_backtest(
             },
         }
 
+        try:
+            from cbb_model.data.bpi_loader import load_historical_bpi
+
+            bpi_df = load_historical_bpi(eval_seasons)
+            if not bpi_df.empty and "bpi_home_mov" in bpi_df.columns:
+                bdf = oof_open.merge(bpi_df[["game_id", "bpi_home_mov"]], on="game_id", how="left")
+                ev_h = bdf["p_home_cover"] * (100.0 / 110.0) - (1.0 - bdf["p_home_cover"])
+                ev_a = bdf["p_away_cover"] * (100.0 / 110.0) - (1.0 - bdf["p_away_cover"])
+                pick_h = ev_h >= ev_a
+                mkt_m = bdf["open_mkt_margin"]
+                bdf["bpi_edge"] = np.where(pick_h, bdf["bpi_home_mov"] - mkt_m, mkt_m - bdf["bpi_home_mov"])
+                has_bpi = bdf["bpi_home_mov"].notna()
+                if has_bpi.any():
+                    summary["vs_opening_line"]["spread_bpi_consensus_gate"] = {
+                        "V1 + BPI Strong Agree (>=+1.5)": _grade_spread_bets(bdf[has_bpi & (bdf["bpi_edge"] >= 1.5)], "p_home_cover", "open_home_spread", "close_home_spread", min_ev_110=0.025),
+                        "V1 + BPI Agrees (>0)": _grade_spread_bets(bdf[has_bpi & (bdf["bpi_edge"] > 0.0)], "p_home_cover", "open_home_spread", "close_home_spread", min_ev_110=0.025),
+                        "V1 + BPI Neutral (-2.5..0)": _grade_spread_bets(bdf[has_bpi & (bdf["bpi_edge"] <= 0.0) & (bdf["bpi_edge"] > -2.5)], "p_home_cover", "open_home_spread", "close_home_spread", min_ev_110=0.025),
+                        "V1 + BPI Trap (<=-2.5)": _grade_spread_bets(bdf[has_bpi & (bdf["bpi_edge"] <= -2.5)], "p_home_cover", "open_home_spread", "close_home_spread", min_ev_110=0.025),
+                        "Pure 2025-27 BPI Strong (>=+1.5)": _grade_spread_bets(bdf[has_bpi & (bdf["season"] >= 2025) & (bdf["bpi_edge"] >= 1.5)], "p_home_cover", "open_home_spread", "close_home_spread", min_ev_110=0.025),
+                    }
+        except Exception:
+            pass
+
     if not oof_close.empty:
         for ev_thr, lbl in ((0.0, "ev>=0%"), (0.015, "ev>=1.5%"), (0.025, "ev>=2.5%"), (0.04, "ev>=4.0%"), (0.06, "ev>=6.0%")):
             summary["vs_closing_line"]["spread_anchored_by_ev"][lbl] = _grade_spread_bets(

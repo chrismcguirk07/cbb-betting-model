@@ -271,6 +271,8 @@ def build_cbb_dashboard_html(
         <button class="chip" data-filter="tier" data-val="all" data-active="false" onclick="setFilter('tier','all')">Include Leans</button>
         <button class="chip" data-filter="steam" data-val="all" data-active="true" onclick="setFilter('steam','all')">Any Steam</button>
         <button class="chip" data-filter="steam" data-val="fresh" data-active="false" onclick="setFilter('steam','fresh')">Fresh Line Only</button>
+        <button class="chip" data-filter="bpi" data-val="all" data-active="true" onclick="setFilter('bpi','all')">All BPI</button>
+        <button class="chip" data-filter="bpi" data-val="confirmed" data-active="false" onclick="setFilter('bpi','confirmed')">BPI Confirmed</button>
         <button class="chip" data-filter="conf" data-val="all" data-active="true" onclick="setFilter('conf','all')">All D1</button>
         <button class="chip" data-filter="conf" data-val="high" data-active="false" onclick="setFilter('conf','high')">High-Major</button>
         <button class="chip" data-filter="conf" data-val="mid" data-active="false" onclick="setFilter('conf','mid')">Mid/Low-Major</button>
@@ -382,7 +384,7 @@ def build_cbb_dashboard_html(
     let SLATE = EMBEDDED_PAYLOAD;
     let TRACKER_STATE = {{ tracked_bets: [], deleted_ids: [] }};
     let ACTIVE_TAB = "card";
-    const FILTERS = {{ mkt: "all", tier: "actionable", steam: "all", conf: "all" }};
+    const FILTERS = {{ mkt: "all", tier: "actionable", steam: "all", bpi: "all", conf: "all" }};
     const STORAGE_KEY = "cbb_edge_desk_tracked_v1";
 
     function cbbHeaders() {{
@@ -468,7 +470,7 @@ def build_cbb_dashboard_html(
             const live = await r.json();
             if (live && Array.isArray(live.games) && live.games.length > 0) {{
               SLATE = live;
-              if (userInitiated) showToast("Refreshed " + live.n_games + " D1 games (Kalshi: " + (live.n_kalshi_matched || 0) + ", Novig: " + (live.n_novig_matched || 0) + ")");
+              if (userInitiated) showToast("Refreshed " + live.n_games + " D1 games (BPI: " + (live.n_bpi_matched || 0) + ", Kalshi: " + (live.n_kalshi_matched || 0) + ", Novig: " + (live.n_novig_matched || 0) + ")");
             }}
           }}
         }}
@@ -603,6 +605,16 @@ def build_cbb_dashboard_html(
       return `<span class="badge">${{esc(st)}}${{mvTxt}}</span>`;
     }}
 
+    function bpiBadgeHtml(rec) {{
+      const st = rec.bpi_status || "NO BPI";
+      const ed = rec.bpi_edge_pts;
+      const edTxt = ed != null ? ` (${{fmtSign(ed,1)}})` : "";
+      if (st === "STRONG AGREE") return `<span class="badge badge-green">BPI STRONG${{edTxt}}</span>`;
+      if (st === "AGREES") return `<span class="badge badge-sky">BPI AGREES${{edTxt}}</span>`;
+      if (st === "TRAP") return `<span class="badge badge-rose">⚠ BPI TRAP${{edTxt}}</span>`;
+      return "";
+    }}
+
     function renderPlays() {{
       const items = buildPlayItems();
       const q = ((document.getElementById("search-input") || {{}}).value || "").trim().toLowerCase();
@@ -614,6 +626,7 @@ def build_cbb_dashboard_html(
         if (FILTERS.tier === "actionable" && !["STRONG","PLAY"].includes(it.rec.tier) && bestEv < 2.5) return false;
         if (FILTERS.tier === "all" && it.rec.tier === "PASS" && bestEv < 1.0) return false;
         if (FILTERS.steam === "fresh" && it.rec.steam_status !== "FRESH LINE") return false;
+        if (FILTERS.bpi === "confirmed" && !(it.market === "SPREAD" && ["STRONG AGREE","AGREES"].includes(it.rec.bpi_status))) return false;
         if (FILTERS.conf === "high" && it.game.conf_tier_label !== "High-Major") return false;
         if (FILTERS.conf === "mid" && it.game.conf_tier_label !== "Mid/Low-Major") return false;
         if (q) {{
@@ -630,17 +643,19 @@ def build_cbb_dashboard_html(
       const strongCnt = items.filter(it => it.rec.tier === "STRONG").length;
       const totCnt = items.filter(it => it.market === "TOTAL" && (["STRONG","PLAY"].includes(it.rec.tier) || bestEvForItem(it) >= 2.5)).length;
       const spCnt = items.filter(it => it.market === "SPREAD" && (["STRONG","PLAY"].includes(it.rec.tier) || bestEvForItem(it) >= 2.5)).length;
+      const bpiStrongCnt = items.filter(it => it.market === "SPREAD" && it.rec.bpi_status === "STRONG AGREE" && (["STRONG","PLAY"].includes(it.rec.tier) || bestEvForItem(it) >= 2.5)).length;
+      const bpiTrapCnt = items.filter(it => it.market === "SPREAD" && it.rec.bpi_status === "TRAP" && bestEvForItem(it) >= 2.5).length;
       const freshCnt = items.filter(it => (["STRONG","PLAY"].includes(it.rec.tier)) && it.rec.steam_status === "FRESH LINE").length;
       document.getElementById("card-kpis").innerHTML = `
         <div class="kpi"><div class="kpi-label">Actionable Plays</div><div class="kpi-val pos">${{actionableCount}}</div><div class="kpi-sub">${{strongCnt}} STRONG · ${{spCnt}} Spread · ${{totCnt}} O/U</div></div>
-        <div class="kpi"><div class="kpi-label">Fresh Pre-Steam Lines</div><div class="kpi-val" style="color:#38bdf8;">${{freshCnt}}</div><div class="kpi-sub">Moved &lt;1.0 pt from Open</div></div>
+        <div class="kpi"><div class="kpi-label">BPI Consensus Gate</div><div class="kpi-val" style="color:#4ade80;">${{bpiStrongCnt}} Strong</div><div class="kpi-sub">${{bpiTrapCnt}} Traps filtered · ${{freshCnt}} Fresh Lines</div></div>
         <div class="kpi"><div class="kpi-label">Kalshi / Novig Live</div><div class="kpi-val" style="color:#c084fc;">${{SLATE.n_kalshi_matched || 0}} / ${{SLATE.n_novig_matched || 0}}</div><div class="kpi-sub">Direct exchange order books</div></div>
-        <div class="kpi"><div class="kpi-label">D1 Slate Scanned</div><div class="kpi-val">${{SLATE.n_games || 0}}</div><div class="kpi-sub">${{(SLATE.dates_covered || []).join(" & ")}}</div></div>
+        <div class="kpi"><div class="kpi-label">D1 Slate Scanned</div><div class="kpi-val">${{SLATE.n_games || 0}}</div><div class="kpi-sub">${{(SLATE.dates_covered || []).join(" & ")}} · BPI: ${{SLATE.n_bpi_matched || 0}}</div></div>
       `;
 
       const grid = document.getElementById("plays-grid");
       if (!filtered.length) {{
-        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">No plays match your current filters. Try clicking "Include Leans" or "All Markets".</div>`;
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">No plays match your current filters. Try clicking "Include Leans", "All BPI", or "All Markets".</div>`;
         return;
       }}
 
@@ -662,6 +677,9 @@ def build_cbb_dashboard_html(
         const openTxt = it.market === "SPREAD"
           ? (r.open_team_line != null ? `Open ${{fmtSign(r.open_team_line,1)}}` : "")
           : (r.open_line != null ? `Open ${{Number(r.open_line).toFixed(1)}}` : "");
+        const bpiSubTxt = (it.market === "SPREAD" && g.bpi_fair_home_spread != null)
+          ? ` · BPI Fair <strong>${{esc(g.home_abbr)}} ${{fmtSign(g.bpi_fair_home_spread,1)}}</strong>`
+          : "";
 
         let exchHtml = "";
         if (it.novig) {{
@@ -691,6 +709,7 @@ def build_cbb_dashboard_html(
                 <span class="badge ${{tierCls}}">${{esc(r.tier)}}</span>
                 <span class="badge">${{esc(it.market)}}</span>
                 ${{steamBadgeHtml(r)}}
+                ${{it.market === "SPREAD" ? bpiBadgeHtml(r) : ""}}
                 ${{g.neutral_site ? '<span class="badge badge-amber">NEUTRAL</span>' : ''}}
                 ${{g.venue_altitude_ft >= 4000 ? '<span class="badge badge-amber">ALT ' + Math.round(g.venue_altitude_ft) + 'ft</span>' : ''}}
               </div>
@@ -710,7 +729,7 @@ def build_cbb_dashboard_html(
             <div class="m-cell"><span class="m-lbl">Win Prob / Edge</span><span class="m-val">${{fmtPct(r.model_prob,1)}} (${{fmtSign(r.edge_pts,1)}})</span></div>
           </div>
 
-          <div class="subline">AdjEM: <strong>${{esc(g.away_abbr)}} ${{fmtSign(g.away_adj_em,1)}}</strong> (O:${{g.away_adj_o}} / D:${{g.away_adj_d}}) vs <strong>${{esc(g.home_abbr)}} ${{fmtSign(g.home_adj_em,1)}}</strong> (O:${{g.home_adj_o}} / D:${{g.home_adj_d}}) · Rest ${{g.a_rest_days}}d vs ${{g.h_rest_days}}d</div>
+          <div class="subline">AdjEM: <strong>${{esc(g.away_abbr)}} ${{fmtSign(g.away_adj_em,1)}}</strong> (O:${{g.away_adj_o}} / D:${{g.away_adj_d}}) vs <strong>${{esc(g.home_abbr)}} ${{fmtSign(g.home_adj_em,1)}}</strong> (O:${{g.home_adj_o}} / D:${{g.home_adj_d}})${{bpiSubTxt}} · Rest ${{g.a_rest_days}}d vs ${{g.h_rest_days}}d</div>
 
           ${{exchHtml}}
 
@@ -742,8 +761,8 @@ def build_cbb_dashboard_html(
           <td class="num">${{fmtSign(g.away_adj_em,1)}} / ${{fmtSign(g.home_adj_em,1)}}</td>
           <td class="num">${{g.proj_pace}}</td>
           <td class="num">${{g.home_spread != null ? esc(g.home_abbr) + ' ' + fmtSign(g.home_spread,1) : '—'}}${{g.open_home_spread != null ? ' <span class="muted">(' + fmtSign(g.open_home_spread,1) + ')</span>' : ''}}</td>
-          <td class="num">${{esc(g.home_abbr)}} ${{fmtSign(g.fair_home_spread,1)}}</td>
-          <td class="num ${{sp && sp.ev_110_pct >= 2.5 ? 'pos' : (sp && sp.ev_exchange_pct >= 2 ? 'warn' : 'muted')}}">${{sp ? esc(sp.label) + ' (' + fmtSign(sp.ev_110_pct,1) + '%)' : '—'}}</td>
+          <td class="num">${{esc(g.home_abbr)}} ${{fmtSign(g.fair_home_spread,1)}}${{g.bpi_fair_home_spread != null ? ' <span class="muted">(BPI ' + fmtSign(g.bpi_fair_home_spread,1) + ')</span>' : ''}}</td>
+          <td class="num ${{sp && sp.ev_110_pct >= 2.5 ? 'pos' : (sp && sp.ev_exchange_pct >= 2 ? 'warn' : 'muted')}}">${{sp ? esc(sp.label) + ' (' + fmtSign(sp.ev_110_pct,1) + '%) ' + bpiBadgeHtml(sp) : '—'}}</td>
           <td class="num">${{g.total != null ? Number(g.total).toFixed(1) : '—'}}${{g.open_total != null ? ' <span class="muted">(' + Number(g.open_total).toFixed(1) + ')</span>' : ''}}</td>
           <td class="num">${{Number(g.model_total).toFixed(1)}}</td>
           <td class="num ${{tot && tot.ev_110_pct >= 2.5 ? 'pos' : (tot && tot.ev_exchange_pct >= 2 ? 'warn' : 'muted')}}">${{tot ? esc(tot.label) + ' (' + fmtSign(tot.ev_110_pct,1) + '%)' : '—'}}</td>
@@ -810,16 +829,18 @@ def build_cbb_dashboard_html(
       const op = bt.vs_opening_line || {{}};
       const cl = bt.vs_closing_line || {{}};
       const acc = bt.accuracy || {{}};
+      const bpiGate = op.spread_bpi_consensus_gate || {{}};
       const nGames = bt.total_oof_games || 0;
       document.getElementById("cnt-bt").textContent = nGames >= 1000 ? (nGames / 1000).toFixed(1) + "K" : String(nGames);
 
       const sp4 = (op.spread_anchored_by_ev || {{}})["ev>=4.0%"] || {{}};
+      const bpiStrong = bpiGate["V1 + BPI Strong Agree (>=+1.5)"] || {{}};
       const tot4 = (op.total_anchored_by_ev || {{}})["ev>=4.0%"] || {{}};
       document.getElementById("bt-kpis").innerHTML = `
         <div class="kpi"><div class="kpi-label">Walk-Forward OOF Sample</div><div class="kpi-val">${{nGames.toLocaleString()}}</div><div class="kpi-sub">4 Seasons (${{(bt.eval_seasons||[]).join(", ")}}) · 0% Leakage</div></div>
-        <div class="kpi"><div class="kpi-label">Spreads EV ≥ 4% (Open)</div><div class="kpi-val pos">${{fmtPct(sp4.win_rate, 2)}}</div><div class="kpi-sub">ROI -110: ${{fmtPct(sp4.roi_110, 2)}} · 0% Exch: ${{fmtPct(sp4.roi_exchange_0pct, 2)}} · CLV ${{fmtSign(sp4.mean_clv_pts, 2)}}</div></div>
+        <div class="kpi"><div class="kpi-label">BPI Strong Agree Spreads</div><div class="kpi-val pos">${{bpiStrong.win_rate ? fmtPct(bpiStrong.win_rate, 2) : fmtPct(sp4.win_rate, 2)}}</div><div class="kpi-sub">ROI -110: ${{fmtPct(bpiStrong.roi_110 ?? sp4.roi_110, 2)}} · 0% Exch: ${{fmtPct(bpiStrong.roi_exchange_0pct ?? sp4.roi_exchange_0pct, 2)}} · CLV ${{fmtSign(bpiStrong.mean_clv_pts ?? sp4.mean_clv_pts, 2)}}</div></div>
         <div class="kpi"><div class="kpi-label">Totals EV ≥ 4% (Open)</div><div class="kpi-val pos">${{fmtPct(tot4.win_rate, 2)}}</div><div class="kpi-sub">ROI -110: ${{fmtPct(tot4.roi_110, 2)}} · 0% Exch: ${{fmtPct(tot4.roi_exchange_0pct, 2)}} · CLV ${{fmtSign(tot4.mean_clv_pts, 2)}}</div></div>
-        <div class="kpi"><div class="kpi-label">Open → Close CLV Beat Rate</div><div class="kpi-val" style="color:#38bdf8;">${{fmtPct(tot4.beat_close_pct, 1)}}</div><div class="kpi-sub">Spreads: ${{fmtPct(sp4.beat_close_pct, 1)}} beat close</div></div>
+        <div class="kpi"><div class="kpi-label">Open → Close CLV Beat Rate</div><div class="kpi-val" style="color:#38bdf8;">${{fmtPct(bpiStrong.beat_close_pct ?? tot4.beat_close_pct, 1)}}</div><div class="kpi-sub">Totals: ${{fmtPct(tot4.beat_close_pct, 1)}} · All Spreads: ${{fmtPct(sp4.beat_close_pct, 1)}}</div></div>
       `;
 
       const rowHtml = (mapObj) => Object.entries(mapObj || {{}}).map(([k, v]) => `<tr>
@@ -829,10 +850,13 @@ def build_cbb_dashboard_html(
         <td class="num ${{v.win_rate >= 0.524 ? 'pos':'warn'}}">${{fmtPct(v.win_rate, 2)}} <span class="muted">[${{fmtPct((v.wilson_95_ci||[])[0],1)}}–${{fmtPct((v.wilson_95_ci||[])[1],1)}}]</span></td>
         <td class="num ${{v.roi_110 >= 0 ? 'pos':'neg'}}">${{fmtSign((v.roi_110||0)*100, 2)}}%</td>
         <td class="num ${{v.roi_exchange_0pct >= 0 ? 'pos':'neg'}}">${{fmtSign((v.roi_exchange_0pct||0)*100, 2)}}%</td>
-        <td class="num pos">${{fmtSign(v.mean_clv_pts, 3)}} pts (${{fmtPct(v.beat_close_pct, 1)}})</td>
+        <td class="num ${{v.mean_clv_pts >= 0.25 ? 'pos':'muted'}}">${{fmtSign(v.mean_clv_pts, 3)}} pts (${{fmtPct(v.beat_close_pct, 1)}})</td>
       </tr>`).join("");
 
-      document.getElementById("bt-spread-tbody").innerHTML = rowHtml(op.spread_anchored_by_ev);
+      const bpiGateRows = Object.keys(bpiGate).length
+        ? `<tr><td colspan="7" style="background:rgba(56,189,248,0.08);color:#7dd3fc;font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;">ESPN BPI Pre-Game Consensus Confirmation &amp; Trap Filter (Applied to V1 EV ≥ 2.5%)</td></tr>` + rowHtml(bpiGate)
+        : "";
+      document.getElementById("bt-spread-tbody").innerHTML = rowHtml(op.spread_anchored_by_ev) + bpiGateRows;
       document.getElementById("bt-total-tbody").innerHTML = rowHtml(op.total_anchored_by_ev);
 
       document.getElementById("bt-season-tbody").innerHTML = Object.entries(op.by_season_ev25 || {{}}).map(([yr, obj]) => {{
@@ -863,7 +887,7 @@ def build_cbb_dashboard_html(
 
     function renderAll() {{
       document.getElementById("hdr-slate-pill").textContent = `${{SLATE.n_games || 0}} D1 Games (${{(SLATE.dates_covered || [SLATE.slate_date]).join(" & ")}})`;
-      document.getElementById("hdr-exch-pill").textContent = `Kalshi: ${{SLATE.n_kalshi_matched || 0}} · Novig: ${{SLATE.n_novig_matched || 0}}`;
+      document.getElementById("hdr-exch-pill").textContent = `BPI: ${{SLATE.n_bpi_matched || 0}} · Kalshi: ${{SLATE.n_kalshi_matched || 0}} · Novig: ${{SLATE.n_novig_matched || 0}}`;
       document.getElementById("hdr-updated").textContent = SLATE.generated_at ? `Updated ${{new Date(SLATE.generated_at).toLocaleString()}}` : "";
       renderPlays();
       renderSlateTable();

@@ -203,6 +203,8 @@ def test_dashboard_html_renders_valid_js_and_unified_nav(tmp_path: Path):
     assert 'href="/cbb"' in html
     assert "/api/cbb/live" in html
     assert "/api/cbb/state" in html
+    assert 'data-filter="bpi"' in html
+    assert "bpiBadgeHtml" in html
 
     # Verify embedded JS parses cleanly with Node VM
     res = subprocess.run(
@@ -223,3 +225,36 @@ def test_dashboard_html_renders_valid_js_and_unified_nav(tmp_path: Path):
         check=False,
     )
     assert res.returncode == 0, res.stderr
+
+
+def test_bpi_parser_and_consensus_gate():
+    from cbb_model.data.bpi_loader import parse_espn_predictor_json
+    from cbb_model.predict import _bpi_consensus_status
+
+    sample = {
+        "homeTeam": {
+            "statistics": [
+                {"name": "teamPredMov", "value": 6.2},
+                {"name": "teamPredWinPct", "value": 71.4},
+                {"name": "matchupQuality", "value": 78.5},
+            ]
+        }
+    }
+    parsed = parse_espn_predictor_json(401999111, 2027, sample)
+    assert parsed is not None
+    assert parsed["bpi_home_mov"] == 6.2
+    assert abs(parsed["bpi_home_win_prob"] - 0.714) < 1e-5
+    assert parsed["bpi_matchup_quality"] == 78.5
+
+    # Market has home -3.5 (mkt_margin = +3.5), BPI says home +6.2 -> +2.7 pts toward HOME -> STRONG AGREE
+    st, ed = _bpi_consensus_status(bpi_home_mov=6.2, home_spread=-3.5, pick_home=True)
+    assert st == "STRONG AGREE" and ed == 2.7
+
+    # Picking AWAY +3.5 when BPI loves home by +6.2 -> -2.7 pts -> TRAP
+    st2, ed2 = _bpi_consensus_status(bpi_home_mov=6.2, home_spread=-3.5, pick_home=False)
+    assert st2 == "TRAP" and ed2 == -2.7
+
+    # Missing BPI
+    st3, ed3 = _bpi_consensus_status(bpi_home_mov=None, home_spread=-3.5, pick_home=True)
+    assert st3 == "NO BPI" and ed3 is None
+
