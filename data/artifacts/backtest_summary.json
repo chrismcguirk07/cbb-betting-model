@@ -1,0 +1,1063 @@
+{
+  "eval_seasons": [
+    2024,
+    2025,
+    2026,
+    2027
+  ],
+  "total_oof_games": 18935,
+  "games_with_open_and_close_spread": 18783,
+  "games_with_open_and_close_total": 18862,
+  "accuracy": {
+    "spread_originating_raw": {
+      "n": 18935,
+      "mae": 9.216,
+      "rmse": 11.7
+    },
+    "spread_anchored_vs_open": {
+      "n": 18935,
+      "mae": 8.968,
+      "rmse": 11.338
+    },
+    "spread_vegas_open": {
+      "n": 18783,
+      "mae": 8.968,
+      "rmse": 11.345
+    },
+    "spread_vegas_close": {
+      "n": 18923,
+      "mae": 8.902,
+      "rmse": 11.259
+    },
+    "total_originating_raw": {
+      "n": 18935,
+      "mae": 13.235,
+      "rmse": 16.802
+    },
+    "total_anchored_vs_open": {
+      "n": 18935,
+      "mae": 13.147,
+      "rmse": 16.719
+    },
+    "total_vegas_open": {
+      "n": 18862,
+      "mae": 13.154,
+      "rmse": 16.74
+    },
+    "total_vegas_close": {
+      "n": 18927,
+      "mae": 12.994,
+      "rmse": 16.568
+    }
+  },
+  "vs_opening_line": {
+    "spread_anchored_by_ev": {
+      "ev>=0%": {
+        "bets": 9204,
+        "wins": 4841,
+        "losses": 4363,
+        "pushes": 71,
+        "win_rate": 0.526,
+        "wilson_95_ci": [
+          0.5158,
+          0.5362
+        ],
+        "roi_110": 0.0041,
+        "roi_105": 0.0269,
+        "roi_exchange_0pct": 0.0519,
+        "brier": 0.24991,
+        "mean_clv_pts": 0.357,
+        "beat_close_pct": 0.6305,
+        "clv_sample": 9275
+      },
+      "ev>=1.5%": {
+        "bets": 6924,
+        "wins": 3663,
+        "losses": 3261,
+        "pushes": 56,
+        "win_rate": 0.529,
+        "wilson_95_ci": [
+          0.5173,
+          0.5408
+        ],
+        "roi_110": 0.01,
+        "roi_105": 0.0329,
+        "roi_exchange_0pct": 0.0581,
+        "brier": 0.24994,
+        "mean_clv_pts": 0.413,
+        "beat_close_pct": 0.6474,
+        "clv_sample": 6980
+      },
+      "ev>=2.5%": {
+        "bets": 5673,
+        "wins": 3044,
+        "losses": 2629,
+        "pushes": 50,
+        "win_rate": 0.5366,
+        "wilson_95_ci": [
+          0.5236,
+          0.5495
+        ],
+        "roi_110": 0.0244,
+        "roi_105": 0.0476,
+        "roi_exchange_0pct": 0.0732,
+        "brier": 0.24958,
+        "mean_clv_pts": 0.448,
+        "beat_close_pct": 0.6605,
+        "clv_sample": 5723
+      },
+      "ev>=4.0%": {
+        "bets": 4084,
+        "wins": 2186,
+        "losses": 1898,
+        "pushes": 36,
+        "win_rate": 0.5353,
+        "wilson_95_ci": [
+          0.5199,
+          0.5505
+        ],
+        "roi_110": 0.0219,
+        "roi_105": 0.045,
+        "roi_exchange_0pct": 0.0705,
+        "brier": 0.24998,
+        "mean_clv_pts": 0.49,
+        "beat_close_pct": 0.6733,
+        "clv_sample": 4120
+      },
+      "ev>=6.0%": {
+        "bets": 2572,
+        "wins": 1368,
+        "losses": 1204,
+        "pushes": 24,
+        "win_rate": 0.5319,
+        "wilson_95_ci": [
+          0.5126,
+          0.5511
+        ],
+        "roi_110": 0.0154,
+        "roi_105": 0.0384,
+        "roi_exchange_0pct": 0.0638,
+        "brier": 0.25083,
+        "mean_clv_pts": 0.564,
+        "beat_close_pct": 0.6886,
+        "clv_sample": 2596
+      }
+    },
+    "spread_originating_by_ev": {
+      "ev>=0%": {
+        "bets": 14918,
+        "wins": 7624,
+        "losses": 7294,
+        "pushes": 88,
+        "win_rate": 0.5111,
+        "wilson_95_ci": [
+          0.503,
+          0.5191
+        ],
+        "roi_110": -0.0243,
+        "roi_105": -0.0022,
+        "roi_exchange_0pct": 0.0221,
+        "brier": 0.26105,
+        "mean_clv_pts": 0.308,
+        "beat_close_pct": 0.6103,
+        "clv_sample": 15006
+      },
+      "ev>=1.5%": {
+        "bets": 13812,
+        "wins": 7046,
+        "losses": 6766,
+        "pushes": 85,
+        "win_rate": 0.5101,
+        "wilson_95_ci": [
+          0.5018,
+          0.5185
+        ],
+        "roi_110": -0.0261,
+        "roi_105": -0.004,
+        "roi_exchange_0pct": 0.0203,
+        "brier": 0.26198,
+        "mean_clv_pts": 0.321,
+        "beat_close_pct": 0.614,
+        "clv_sample": 13897
+      },
+      "ev>=2.5%": {
+        "bets": 13005,
+        "wins": 6653,
+        "losses": 6352,
+        "pushes": 81,
+        "win_rate": 0.5116,
+        "wilson_95_ci": [
+          0.503,
+          0.5202
+        ],
+        "roi_110": -0.0234,
+        "roi_105": -0.0012,
+        "roi_exchange_0pct": 0.0231,
+        "brier": 0.26259,
+        "mean_clv_pts": 0.334,
+        "beat_close_pct": 0.6181,
+        "clv_sample": 13086
+      },
+      "ev>=4.0%": {
+        "bets": 11837,
+        "wins": 6043,
+        "losses": 5794,
+        "pushes": 75,
+        "win_rate": 0.5105,
+        "wilson_95_ci": [
+          0.5015,
+          0.5195
+        ],
+        "roi_110": -0.0254,
+        "roi_105": -0.0033,
+        "roi_exchange_0pct": 0.021,
+        "brier": 0.26384,
+        "mean_clv_pts": 0.354,
+        "beat_close_pct": 0.6232,
+        "clv_sample": 11912
+      },
+      "ev>=6.0%": {
+        "bets": 10462,
+        "wins": 5334,
+        "losses": 5128,
+        "pushes": 65,
+        "win_rate": 0.5098,
+        "wilson_95_ci": [
+          0.5003,
+          0.5194
+        ],
+        "roi_110": -0.0267,
+        "roi_105": -0.0046,
+        "roi_exchange_0pct": 0.0197,
+        "brier": 0.26554,
+        "mean_clv_pts": 0.368,
+        "beat_close_pct": 0.6279,
+        "clv_sample": 10527
+      }
+    },
+    "total_anchored_by_ev": {
+      "ev>=0%": {
+        "bets": 11037,
+        "wins": 5875,
+        "losses": 5162,
+        "pushes": 32,
+        "win_rate": 0.5323,
+        "wilson_95_ci": [
+          0.523,
+          0.5416
+        ],
+        "roi_110": 0.0162,
+        "roi_105": 0.0393,
+        "roi_exchange_0pct": 0.0646,
+        "brier": 0.24964,
+        "mean_clv_pts": 0.806,
+        "beat_close_pct": 0.6649,
+        "clv_sample": 11069
+      },
+      "ev>=1.5%": {
+        "bets": 8915,
+        "wins": 4766,
+        "losses": 4149,
+        "pushes": 27,
+        "win_rate": 0.5346,
+        "wilson_95_ci": [
+          0.5242,
+          0.5449
+        ],
+        "roi_110": 0.0206,
+        "roi_105": 0.0438,
+        "roi_exchange_0pct": 0.0692,
+        "brier": 0.24968,
+        "mean_clv_pts": 0.877,
+        "beat_close_pct": 0.6764,
+        "clv_sample": 8942
+      },
+      "ev>=2.5%": {
+        "bets": 7697,
+        "wins": 4135,
+        "losses": 3562,
+        "pushes": 22,
+        "win_rate": 0.5372,
+        "wilson_95_ci": [
+          0.5261,
+          0.5483
+        ],
+        "roi_110": 0.0256,
+        "roi_105": 0.0489,
+        "roi_exchange_0pct": 0.0744,
+        "brier": 0.24962,
+        "mean_clv_pts": 0.928,
+        "beat_close_pct": 0.6869,
+        "clv_sample": 7719
+      },
+      "ev>=4.0%": {
+        "bets": 5996,
+        "wins": 3203,
+        "losses": 2793,
+        "pushes": 17,
+        "win_rate": 0.5342,
+        "wilson_95_ci": [
+          0.5215,
+          0.5468
+        ],
+        "roi_110": 0.0198,
+        "roi_105": 0.0429,
+        "roi_exchange_0pct": 0.0684,
+        "brier": 0.25017,
+        "mean_clv_pts": 1.002,
+        "beat_close_pct": 0.6949,
+        "clv_sample": 6013
+      },
+      "ev>=6.0%": {
+        "bets": 4231,
+        "wins": 2283,
+        "losses": 1948,
+        "pushes": 15,
+        "win_rate": 0.5396,
+        "wilson_95_ci": [
+          0.5245,
+          0.5546
+        ],
+        "roi_110": 0.0301,
+        "roi_105": 0.0535,
+        "roi_exchange_0pct": 0.0792,
+        "brier": 0.25012,
+        "mean_clv_pts": 1.116,
+        "beat_close_pct": 0.709,
+        "clv_sample": 4246
+      }
+    },
+    "total_originating_by_ev": {
+      "ev>=0%": {
+        "bets": 14901,
+        "wins": 7910,
+        "losses": 6991,
+        "pushes": 49,
+        "win_rate": 0.5308,
+        "wilson_95_ci": [
+          0.5228,
+          0.5388
+        ],
+        "roi_110": 0.0134,
+        "roi_105": 0.0364,
+        "roi_exchange_0pct": 0.0617,
+        "brier": 0.25294,
+        "mean_clv_pts": 0.882,
+        "beat_close_pct": 0.6885,
+        "clv_sample": 14950
+      },
+      "ev>=1.5%": {
+        "bets": 13668,
+        "wins": 7275,
+        "losses": 6393,
+        "pushes": 46,
+        "win_rate": 0.5323,
+        "wilson_95_ci": [
+          0.5239,
+          0.5406
+        ],
+        "roi_110": 0.0161,
+        "roi_105": 0.0392,
+        "roi_exchange_0pct": 0.0645,
+        "brier": 0.25322,
+        "mean_clv_pts": 0.938,
+        "beat_close_pct": 0.6997,
+        "clv_sample": 13714
+      },
+      "ev>=2.5%": {
+        "bets": 12831,
+        "wins": 6839,
+        "losses": 5992,
+        "pushes": 41,
+        "win_rate": 0.533,
+        "wilson_95_ci": [
+          0.5244,
+          0.5416
+        ],
+        "roi_110": 0.0176,
+        "roi_105": 0.0406,
+        "roi_exchange_0pct": 0.066,
+        "brier": 0.25344,
+        "mean_clv_pts": 0.978,
+        "beat_close_pct": 0.7068,
+        "clv_sample": 12872
+      },
+      "ev>=4.0%": {
+        "bets": 11669,
+        "wins": 6243,
+        "losses": 5426,
+        "pushes": 39,
+        "win_rate": 0.535,
+        "wilson_95_ci": [
+          0.5259,
+          0.544
+        ],
+        "roi_110": 0.0214,
+        "roi_105": 0.0445,
+        "roi_exchange_0pct": 0.07,
+        "brier": 0.25374,
+        "mean_clv_pts": 1.032,
+        "beat_close_pct": 0.7159,
+        "clv_sample": 11708
+      },
+      "ev>=6.0%": {
+        "bets": 10159,
+        "wins": 5455,
+        "losses": 4704,
+        "pushes": 35,
+        "win_rate": 0.537,
+        "wilson_95_ci": [
+          0.5273,
+          0.5466
+        ],
+        "roi_110": 0.0251,
+        "roi_105": 0.0484,
+        "roi_exchange_0pct": 0.0739,
+        "brier": 0.25423,
+        "mean_clv_pts": 1.126,
+        "beat_close_pct": 0.7301,
+        "clv_sample": 10194
+      }
+    },
+    "total_sides_ev3": {
+      "OVER": {
+        "bets": 5331,
+        "wins": 2863,
+        "losses": 2468,
+        "pushes": 17,
+        "win_rate": 0.537,
+        "wilson_95_ci": [
+          0.5236,
+          0.5504
+        ],
+        "roi_110": 0.0253,
+        "roi_105": 0.0485,
+        "roi_exchange_0pct": 0.0741,
+        "brier": 0.24979,
+        "mean_clv_pts": 0.861,
+        "beat_close_pct": 0.6776,
+        "clv_sample": 5348
+      },
+      "UNDER": {
+        "bets": 2366,
+        "wins": 1272,
+        "losses": 1094,
+        "pushes": 5,
+        "win_rate": 0.5376,
+        "wilson_95_ci": [
+          0.5175,
+          0.5576
+        ],
+        "roi_110": 0.0264,
+        "roi_105": 0.0496,
+        "roi_exchange_0pct": 0.0752,
+        "brier": 0.24924,
+        "mean_clv_pts": 1.08,
+        "beat_close_pct": 0.7074,
+        "clv_sample": 2371
+      }
+    },
+    "by_season_ev25": {
+      "2024": {
+        "spread": {
+          "bets": 1950,
+          "wins": 1043,
+          "losses": 907,
+          "pushes": 50,
+          "win_rate": 0.5349,
+          "wilson_95_ci": [
+            0.5127,
+            0.5569
+          ],
+          "roi_110": 0.0211,
+          "roi_105": 0.0443,
+          "roi_exchange_0pct": 0.0697,
+          "brier": 0.24968,
+          "mean_clv_pts": 0.191,
+          "beat_close_pct": 0.5803,
+          "clv_sample": 2000
+        },
+        "total": {
+          "bets": 2247,
+          "wins": 1206,
+          "losses": 1041,
+          "pushes": 22,
+          "win_rate": 0.5367,
+          "wilson_95_ci": [
+            0.5161,
+            0.5573
+          ],
+          "roi_110": 0.0246,
+          "roi_105": 0.0479,
+          "roi_exchange_0pct": 0.0734,
+          "brier": 0.2505,
+          "mean_clv_pts": 0.695,
+          "beat_close_pct": 0.6434,
+          "clv_sample": 2269
+        }
+      },
+      "2025": {
+        "spread": {
+          "bets": 1970,
+          "wins": 1054,
+          "losses": 916,
+          "pushes": 0,
+          "win_rate": 0.535,
+          "wilson_95_ci": [
+            0.513,
+            0.557
+          ],
+          "roi_110": 0.0214,
+          "roi_105": 0.0446,
+          "roi_exchange_0pct": 0.0701,
+          "brier": 0.24964,
+          "mean_clv_pts": 0.544,
+          "beat_close_pct": 0.7131,
+          "clv_sample": 1970
+        },
+        "total": {
+          "bets": 2208,
+          "wins": 1197,
+          "losses": 1011,
+          "pushes": 0,
+          "win_rate": 0.5421,
+          "wilson_95_ci": [
+            0.5213,
+            0.5628
+          ],
+          "roi_110": 0.035,
+          "roi_105": 0.0584,
+          "roi_exchange_0pct": 0.0842,
+          "brier": 0.24922,
+          "mean_clv_pts": 0.809,
+          "beat_close_pct": 0.6943,
+          "clv_sample": 2208
+        }
+      },
+      "2026": {
+        "spread": {
+          "bets": 1216,
+          "wins": 658,
+          "losses": 558,
+          "pushes": 0,
+          "win_rate": 0.5411,
+          "wilson_95_ci": [
+            0.513,
+            0.569
+          ],
+          "roi_110": 0.033,
+          "roi_105": 0.0565,
+          "roi_exchange_0pct": 0.0822,
+          "brier": 0.24869,
+          "mean_clv_pts": 0.716,
+          "beat_close_pct": 0.7339,
+          "clv_sample": 1216
+        },
+        "total": {
+          "bets": 2442,
+          "wins": 1334,
+          "losses": 1108,
+          "pushes": 0,
+          "win_rate": 0.5463,
+          "wilson_95_ci": [
+            0.5265,
+            0.5659
+          ],
+          "roi_110": 0.0429,
+          "roi_105": 0.0665,
+          "roi_exchange_0pct": 0.0925,
+          "brier": 0.24756,
+          "mean_clv_pts": 1.328,
+          "beat_close_pct": 0.7428,
+          "clv_sample": 2442
+        }
+      },
+      "2027": {
+        "spread": {
+          "bets": 537,
+          "wins": 289,
+          "losses": 248,
+          "pushes": 0,
+          "win_rate": 0.5382,
+          "wilson_95_ci": [
+            0.4959,
+            0.5799
+          ],
+          "roi_110": 0.0274,
+          "roi_105": 0.0507,
+          "roi_exchange_0pct": 0.0764,
+          "brier": 0.25102,
+          "mean_clv_pts": 0.443,
+          "beat_close_pct": 0.6429,
+          "clv_sample": 537
+        },
+        "total": {
+          "bets": 800,
+          "wins": 398,
+          "losses": 402,
+          "pushes": 0,
+          "win_rate": 0.4975,
+          "wilson_95_ci": [
+            0.4629,
+            0.5321
+          ],
+          "roi_110": -0.0502,
+          "roi_105": -0.0287,
+          "roi_exchange_0pct": -0.005,
+          "brier": 0.25458,
+          "mean_clv_pts": 0.703,
+          "beat_close_pct": 0.6239,
+          "clv_sample": 800
+        }
+      }
+    },
+    "by_tier_ev25": {
+      "high_major": {
+        "spread": {
+          "bets": 857,
+          "wins": 464,
+          "losses": 393,
+          "pushes": 7,
+          "win_rate": 0.5414,
+          "wilson_95_ci": [
+            0.508,
+            0.5745
+          ],
+          "roi_110": 0.0336,
+          "roi_105": 0.0571,
+          "roi_exchange_0pct": 0.0828,
+          "brier": 0.24919,
+          "mean_clv_pts": 0.551,
+          "beat_close_pct": 0.6984,
+          "clv_sample": 864
+        },
+        "total": {
+          "bets": 1381,
+          "wins": 734,
+          "losses": 647,
+          "pushes": 1,
+          "win_rate": 0.5315,
+          "wilson_95_ci": [
+            0.5051,
+            0.5577
+          ],
+          "roi_110": 0.0147,
+          "roi_105": 0.0377,
+          "roi_exchange_0pct": 0.063,
+          "brier": 0.25112,
+          "mean_clv_pts": 1.209,
+          "beat_close_pct": 0.7395,
+          "clv_sample": 1382
+        }
+      },
+      "mid_low_major": {
+        "spread": {
+          "bets": 3649,
+          "wins": 1971,
+          "losses": 1678,
+          "pushes": 37,
+          "win_rate": 0.5401,
+          "wilson_95_ci": [
+            0.5239,
+            0.5563
+          ],
+          "roi_110": 0.0312,
+          "roi_105": 0.0546,
+          "roi_exchange_0pct": 0.0803,
+          "brier": 0.24913,
+          "mean_clv_pts": 0.383,
+          "beat_close_pct": 0.6525,
+          "clv_sample": 3686
+        },
+        "total": {
+          "bets": 5173,
+          "wins": 2811,
+          "losses": 2362,
+          "pushes": 20,
+          "win_rate": 0.5434,
+          "wilson_95_ci": [
+            0.5298,
+            0.5569
+          ],
+          "roi_110": 0.0374,
+          "roi_105": 0.0609,
+          "roi_exchange_0pct": 0.0868,
+          "brier": 0.24856,
+          "mean_clv_pts": 0.894,
+          "beat_close_pct": 0.6845,
+          "clv_sample": 5193
+        }
+      }
+    }
+  },
+  "vs_closing_line": {
+    "spread_anchored_by_ev": {
+      "ev>=0%": {
+        "bets": 7269,
+        "wins": 3819,
+        "losses": 3450,
+        "pushes": 43,
+        "win_rate": 0.5254,
+        "wilson_95_ci": [
+          0.5139,
+          0.5368
+        ],
+        "roi_110": 0.003,
+        "roi_105": 0.0257,
+        "roi_exchange_0pct": 0.0508,
+        "brier": 0.2497,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=1.5%": {
+        "bets": 4629,
+        "wins": 2449,
+        "losses": 2180,
+        "pushes": 29,
+        "win_rate": 0.5291,
+        "wilson_95_ci": [
+          0.5147,
+          0.5434
+        ],
+        "roi_110": 0.01,
+        "roi_105": 0.0329,
+        "roi_exchange_0pct": 0.0581,
+        "brier": 0.24967,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=2.5%": {
+        "bets": 3394,
+        "wins": 1787,
+        "losses": 1607,
+        "pushes": 22,
+        "win_rate": 0.5265,
+        "wilson_95_ci": [
+          0.5097,
+          0.5433
+        ],
+        "roi_110": 0.0052,
+        "roi_105": 0.028,
+        "roi_exchange_0pct": 0.053,
+        "brier": 0.25004,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=4.0%": {
+        "bets": 2147,
+        "wins": 1133,
+        "losses": 1014,
+        "pushes": 18,
+        "win_rate": 0.5277,
+        "wilson_95_ci": [
+          0.5066,
+          0.5488
+        ],
+        "roi_110": 0.0075,
+        "roi_105": 0.0303,
+        "roi_exchange_0pct": 0.0554,
+        "brier": 0.25024,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=6.0%": {
+        "bets": 1101,
+        "wins": 587,
+        "losses": 514,
+        "pushes": 13,
+        "win_rate": 0.5332,
+        "wilson_95_ci": [
+          0.5036,
+          0.5625
+        ],
+        "roi_110": 0.0178,
+        "roi_105": 0.0409,
+        "roi_exchange_0pct": 0.0663,
+        "brier": 0.25021,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      }
+    },
+    "spread_originating_by_ev": {
+      "ev>=0%": {
+        "bets": 15093,
+        "wins": 7602,
+        "losses": 7491,
+        "pushes": 76,
+        "win_rate": 0.5037,
+        "wilson_95_ci": [
+          0.4957,
+          0.5117
+        ],
+        "roi_110": -0.0384,
+        "roi_105": -0.0166,
+        "roi_exchange_0pct": 0.0074,
+        "brier": 0.26443,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=1.5%": {
+        "bets": 13983,
+        "wins": 7038,
+        "losses": 6945,
+        "pushes": 69,
+        "win_rate": 0.5033,
+        "wilson_95_ci": [
+          0.495,
+          0.5116
+        ],
+        "roi_110": -0.0391,
+        "roi_105": -0.0173,
+        "roi_exchange_0pct": 0.0067,
+        "brier": 0.26555,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=2.5%": {
+        "bets": 13237,
+        "wins": 6679,
+        "losses": 6558,
+        "pushes": 64,
+        "win_rate": 0.5046,
+        "wilson_95_ci": [
+          0.4961,
+          0.5131
+        ],
+        "roi_110": -0.0367,
+        "roi_105": -0.0149,
+        "roi_exchange_0pct": 0.0091,
+        "brier": 0.26629,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=4.0%": {
+        "bets": 12094,
+        "wins": 6091,
+        "losses": 6003,
+        "pushes": 60,
+        "win_rate": 0.5036,
+        "wilson_95_ci": [
+          0.4947,
+          0.5125
+        ],
+        "roi_110": -0.0385,
+        "roi_105": -0.0167,
+        "roi_exchange_0pct": 0.0073,
+        "brier": 0.26778,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=6.0%": {
+        "bets": 10739,
+        "wins": 5413,
+        "losses": 5326,
+        "pushes": 51,
+        "win_rate": 0.5041,
+        "wilson_95_ci": [
+          0.4946,
+          0.5135
+        ],
+        "roi_110": -0.0377,
+        "roi_105": -0.0159,
+        "roi_exchange_0pct": 0.0081,
+        "brier": 0.26972,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      }
+    },
+    "total_anchored_by_ev": {
+      "ev>=0%": {
+        "bets": 10204,
+        "wins": 5222,
+        "losses": 4982,
+        "pushes": 45,
+        "win_rate": 0.5118,
+        "wilson_95_ci": [
+          0.5021,
+          0.5215
+        ],
+        "roi_110": -0.023,
+        "roi_105": -0.0008,
+        "roi_exchange_0pct": 0.0235,
+        "brier": 0.25204,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=1.5%": {
+        "bets": 7936,
+        "wins": 4060,
+        "losses": 3876,
+        "pushes": 39,
+        "win_rate": 0.5116,
+        "wilson_95_ci": [
+          0.5006,
+          0.5226
+        ],
+        "roi_110": -0.0233,
+        "roi_105": -0.0012,
+        "roi_exchange_0pct": 0.0232,
+        "brier": 0.25261,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=2.5%": {
+        "bets": 6659,
+        "wins": 3426,
+        "losses": 3233,
+        "pushes": 37,
+        "win_rate": 0.5145,
+        "wilson_95_ci": [
+          0.5025,
+          0.5265
+        ],
+        "roi_110": -0.0178,
+        "roi_105": 0.0045,
+        "roi_exchange_0pct": 0.029,
+        "brier": 0.25284,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=4.0%": {
+        "bets": 5061,
+        "wins": 2606,
+        "losses": 2455,
+        "pushes": 34,
+        "win_rate": 0.5149,
+        "wilson_95_ci": [
+          0.5011,
+          0.5287
+        ],
+        "roi_110": -0.017,
+        "roi_105": 0.0053,
+        "roi_exchange_0pct": 0.0298,
+        "brier": 0.25357,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=6.0%": {
+        "bets": 3518,
+        "wins": 1822,
+        "losses": 1696,
+        "pushes": 25,
+        "win_rate": 0.5179,
+        "wilson_95_ci": [
+          0.5014,
+          0.5344
+        ],
+        "roi_110": -0.0113,
+        "roi_105": 0.0112,
+        "roi_exchange_0pct": 0.0358,
+        "brier": 0.25437,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      }
+    },
+    "total_originating_by_ev": {
+      "ev>=0%": {
+        "bets": 14676,
+        "wins": 7422,
+        "losses": 7254,
+        "pushes": 46,
+        "win_rate": 0.5057,
+        "wilson_95_ci": [
+          0.4976,
+          0.5138
+        ],
+        "roi_110": -0.0345,
+        "roi_105": -0.0126,
+        "roi_exchange_0pct": 0.0114,
+        "brier": 0.25853,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=1.5%": {
+        "bets": 13392,
+        "wins": 6794,
+        "losses": 6598,
+        "pushes": 43,
+        "win_rate": 0.5073,
+        "wilson_95_ci": [
+          0.4988,
+          0.5158
+        ],
+        "roi_110": -0.0315,
+        "roi_105": -0.0095,
+        "roi_exchange_0pct": 0.0146,
+        "brier": 0.25922,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=2.5%": {
+        "bets": 12537,
+        "wins": 6382,
+        "losses": 6155,
+        "pushes": 41,
+        "win_rate": 0.5091,
+        "wilson_95_ci": [
+          0.5003,
+          0.5178
+        ],
+        "roi_110": -0.0282,
+        "roi_105": -0.0061,
+        "roi_exchange_0pct": 0.0181,
+        "brier": 0.25969,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=4.0%": {
+        "bets": 11286,
+        "wins": 5730,
+        "losses": 5556,
+        "pushes": 38,
+        "win_rate": 0.5077,
+        "wilson_95_ci": [
+          0.4985,
+          0.5169
+        ],
+        "roi_110": -0.0307,
+        "roi_105": -0.0088,
+        "roi_exchange_0pct": 0.0154,
+        "brier": 0.26077,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      },
+      "ev>=6.0%": {
+        "bets": 9747,
+        "wins": 4963,
+        "losses": 4784,
+        "pushes": 32,
+        "win_rate": 0.5092,
+        "wilson_95_ci": [
+          0.4993,
+          0.5191
+        ],
+        "roi_110": -0.0279,
+        "roi_105": -0.0059,
+        "roi_exchange_0pct": 0.0184,
+        "brier": 0.26204,
+        "mean_clv_pts": null,
+        "beat_close_pct": null,
+        "clv_sample": 0
+      }
+    }
+  }
+}

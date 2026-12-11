@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+dist/
+build/
+.env
+uv.lock
+data/raw/*.parquet
+data/processed/*.parquet
+data/artifacts/*.joblib
+!data/artifacts/backtest_summary.json
+!data/artifacts/live_slate_latest.json
