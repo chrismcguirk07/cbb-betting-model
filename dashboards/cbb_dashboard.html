@@ -237,7 +237,7 @@
     }
   </style>
   <script src="/push-ui.js?v=1" defer></script>
-  <script src="/kalshi-bulk.js?v=2" defer></script>
+  <script src="/kalshi-bulk.js?v=3" defer></script>
 </head>
 <body>
   <div class="container stack-lg">
@@ -903,6 +903,43 @@
       return (TRACKER_STATE.tracked_bets || []).find(b => b.bet_id === betId) || null;
     }
 
+    function _calcTicketLiveHold(bet, g) {
+      if (!bet || !g) return { liveProb: null, liveHoldEvPct: null, bpiEdge: null, bpiTrap: false, ticketLine: null };
+      const ticketLine = bet.entry_line != null && !isNaN(Number(bet.entry_line))
+        ? Number(bet.entry_line)
+        : (bet.market === "SPREAD" && g.home_spread != null
+            ? (bet.side === "HOME" ? Number(g.home_spread) : -Number(g.home_spread))
+            : (bet.market === "TOTAL" && g.total != null ? Number(g.total) : null));
+      let liveProb = null;
+      let bpiEdge = null;
+      let bpiTrap = false;
+      if (bet.market === "SPREAD" && ticketLine != null) {
+        const impliedHomeSpread = bet.side === "HOME" ? ticketLine : -ticketLine;
+        if (g.model_margin != null) {
+          const probs = marginCoverProbs(Number(g.model_margin), impliedHomeSpread, Number(g.sigma_margin || 10.8));
+          liveProb = bet.side === "HOME" ? probs.pHome : probs.pAway;
+        }
+        if (g.bpi_home_mov != null) {
+          const ticketMktM = -impliedHomeSpread;
+          bpiEdge = Number((bet.side === "HOME" ? (Number(g.bpi_home_mov) - ticketMktM) : (ticketMktM - Number(g.bpi_home_mov))).toFixed(2));
+          bpiTrap = bpiEdge <= -2.5;
+        }
+      } else if (bet.market === "TOTAL" && ticketLine != null && g.model_total != null) {
+        const sig = Math.max(Number(g.sigma_total || 15.0), 4.0);
+        const scale = sig * Math.sqrt(8.0 / 10.0);
+        const z = (ticketLine - Number(g.model_total)) / scale;
+        const pUnder = studentT10Cdf(z);
+        liveProb = bet.side === "OVER" ? (1.0 - pUnder) : pUnder;
+      }
+      let liveHoldEvPct = null;
+      if (liveProb != null && bet.entry_odds != null && !isNaN(Number(bet.entry_odds)) && Number(bet.entry_odds) !== 0) {
+        const o = Number(bet.entry_odds);
+        const dec = o > 0 ? (1.0 + o / 100.0) : (1.0 + 100.0 / Math.abs(o));
+        liveHoldEvPct = Number(((liveProb * dec - 1.0) * 100.0).toFixed(2));
+      }
+      return { liveProb, liveHoldEvPct, bpiEdge, bpiTrap, ticketLine };
+    }
+
     function _betCurrentSideStatus(bet) {
       const g = (SLATE.games || []).find(x => String(x.game_id) === String(bet.game_id));
       if (!g || g.state !== "pre") return { pre: false };
@@ -917,21 +954,18 @@
       };
       const nvSame = Boolean(nv && inferSide(nv.label) === bet.side && Number(nv.net_ev_pct) >= 2.0);
       const kaSame = Boolean(ka && inferSide(ka.label) === bet.side && Number(ka.net_ev_pct) >= 2.0);
-      let bpiTrap = false;
-      let bpiEdge = null;
-      if (bet.market === "SPREAD" && g.bpi_home_mov != null && g.home_spread != null) {
-        const mktM = -Number(g.home_spread);
-        bpiEdge = Number((bet.side === "HOME" ? (Number(g.bpi_home_mov) - mktM) : (mktM - Number(g.bpi_home_mov))).toFixed(2));
-        bpiTrap = bpiEdge <= -2.5;
-      }
+      const hold = _calcTicketLiveHold(bet, g);
+      const ticketPositive = hold.liveHoldEvPct != null && hold.liveHoldEvPct >= 1.0;
       const modelSame = (bet.side === rec.side) && rec.tier !== "PASS";
       return {
         pre: true,
         pulled: false,
         rec,
-        bpiTrap,
-        bpiEdge,
-        stillSupported: !bpiTrap && (modelSame || nvSame || kaSame),
+        bpiTrap: hold.bpiTrap,
+        bpiEdge: hold.bpiEdge,
+        liveProb: hold.liveProb,
+        liveHoldEvPct: hold.liveHoldEvPct,
+        stillSupported: !hold.bpiTrap && (ticketPositive || modelSame || nvSame || kaSame),
         sameModelSide: bet.side === rec.side,
       };
     }
@@ -948,8 +982,9 @@
       const st = _betCurrentSideStatus(bet);
       if (!st.pre || st.pulled || !st.rec) return "Line pulled \u2014 exit position";
       if (st.bpiTrap) return `BPI Trap (${fmtSign(st.bpiEdge, 1)} pts)`;
-      if (!st.sameModelSide) return `Model flipped to ${st.rec.label}`;
-      return `Model now PASS (${fmtSign(st.rec.ev_110_pct, 1)}% EV)`;
+      const holdStr = st.liveHoldEvPct != null ? `Ticket EV ${fmtSign(st.liveHoldEvPct, 1)}%` : "";
+      if (!st.sameModelSide) return holdStr ? `${holdStr} \u00b7 Model flipped to ${st.rec.label}` : `Model flipped to ${st.rec.label}`;
+      return holdStr ? `${holdStr} (now PASS)` : `Model now PASS (${fmtSign(st.rec.ev_110_pct, 1)}% EV)`;
     }
 
     function steamBadgeHtml(rec) {
@@ -1060,10 +1095,10 @@
         };
       }
 
-      const displayLabel = activeQuote ? activeQuote.label : rec.label;
-      const displayOdds = activeQuote ? activeQuote.odds : rec.odds;
-      const displayEv = activeQuote ? activeQuote.evPct : Number(rec.ev_110_pct || 0);
-      const displayLine = activeQuote && activeQuote.line != null ? Number(activeQuote.line) : Number(rec.line);
+      let displayLabel = activeQuote ? activeQuote.label : rec.label;
+      let displayOdds = activeQuote ? activeQuote.odds : rec.odds;
+      let displayEv = activeQuote ? activeQuote.evPct : Number(rec.ev_110_pct || 0);
+      let displayLine = activeQuote && activeQuote.line != null ? Number(activeQuote.line) : Number(rec.line);
 
       // Resolve exact side for the displayed pick (Novig/Kalshi price discrepancy can make opposite side +EV)
       let displaySide = rec.side;
@@ -1073,6 +1108,22 @@
           displaySide = upLbl.startsWith(String(g.home_abbr || "").toUpperCase() + " ") ? "HOME" : "AWAY";
         } else {
           displaySide = upLbl.startsWith("OVER") ? "OVER" : "UNDER";
+        }
+      }
+
+      // If the user already confirmed a bet on this game/market, display THEIR locked ticket line, odds & live hold EV
+      // so a subsequent alt-line flip or steam move doesn't mislabel their confirmed position.
+      let lockedReasonOverride = "";
+      if (isConfirmed && tracked) {
+        if (tracked.label) displayLabel = tracked.label;
+        if (tracked.side) displaySide = tracked.side;
+        if (tracked.entry_line != null && !isNaN(Number(tracked.entry_line))) displayLine = Number(tracked.entry_line);
+        if (tracked.entry_odds != null && !isNaN(Number(tracked.entry_odds))) displayOdds = Number(tracked.entry_odds);
+        const hold = _calcTicketLiveHold(tracked, g);
+        if (hold.liveHoldEvPct != null) {
+          displayEv = hold.liveHoldEvPct;
+          const fairO = hold.liveProb != null ? fmtOdds(probToAmerican(hold.liveProb)) : "";
+          lockedReasonOverride = `Locked on ${tracked.venue || "Exchange"} @ ${fmtOdds(displayOdds)}${fairO ? ` (Live Fair ${fairO})` : ""}`;
         }
       }
 
@@ -1095,7 +1146,9 @@
       const isBpiStrong = market === "SPREAD" && effRec.bpi_status === "STRONG AGREE";
       const isBpiTrap = market === "SPREAD" && effRec.bpi_status === "TRAP";
       const isHighConf = (rec.tier === "STRONG" && displaySide === rec.side) || (isBpiStrong && displayEv >= 2.5);
-      const stakeDollars = isHighConf ? HIGH_CONF_STAKE : FLAT_STAKE;
+      const stakeDollars = (isConfirmed && tracked && tracked.stake_dollars != null)
+        ? Number(tracked.stake_dollars)
+        : (isHighConf ? HIGH_CONF_STAKE : FLAT_STAKE);
       const unitMult = isHighConf ? 1.5 : 1.0;
 
       const qualifiesModel = ["STRONG", "PLAY"].includes(rec.tier) && !isBpiTrap;
@@ -1108,9 +1161,10 @@
       const fairSubStr = market === "SPREAD" && g.bpi_fair_home_spread != null
         ? `BPI ${g.home_abbr} ${fmtSign(g.bpi_fair_home_spread, 1)}`
         : (market === "SPREAD" ? `Open ${rec.open_team_line != null ? fmtSign(rec.open_team_line, 1) : "\u2014"}` : `Open ${rec.open_line != null ? Number(rec.open_line).toFixed(1) : "\u2014"}`);
-      const reasonTxt = (activeQuote && activeQuote.evPct >= 3.5 && displayEv > Number(rec.ev_110_pct || -99))
-        ? `${activeQuote.venue} 0%-vig order book (${fmtOdds(activeQuote.odds)} vs Fair ${fmtOdds(probToAmerican(activeQuote.modelProb))})`
-        : (rec.tier_reason || "");
+      const reasonTxt = lockedReasonOverride
+        || ((activeQuote && activeQuote.evPct >= 3.5 && displayEv > Number(rec.ev_110_pct || -99))
+          ? `${activeQuote.venue} 0%-vig order book (${fmtOdds(activeQuote.odds)} vs Fair ${fmtOdds(probToAmerican(activeQuote.modelProb))})`
+          : (rec.tier_reason || ""));
 
       return {
         betId,
