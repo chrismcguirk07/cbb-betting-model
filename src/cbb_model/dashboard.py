@@ -260,7 +260,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
   </style>
   <script src="/push-ui.js?v=1" defer></script>
-  <script src="/kalshi-bulk.js?v=1" defer></script>
+  <script src="/kalshi-bulk.js?v=2" defer></script>
 </head>
 <body>
   <div class="container stack-lg">
@@ -1400,7 +1400,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           entry_line: !isNaN(r.line) ? r.line : r.rec.line,
           entry_odds: ord && ord.ok && ord.american_odds != null ? Number(ord.american_odds) : r.odds,
           venue: "Kalshi",
-          stake_dollars: ord && ord.ok && ord.stake_dollars != null ? Number(ord.stake_dollars) : r.stakeDollars,
+          stake_dollars: ord && ord.ok && ord.stake_dollars != null ? Number(ord.stake_dollars) : (it.customStake != null ? Number(it.customStake) : r.stakeDollars),
           model_prob: r.activeQuote ? r.activeQuote.modelProb : r.rec.model_prob,
           ev_pct: r.evPct,
           kelly_pct: r.rec.kelly_pct,
