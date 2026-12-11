@@ -1043,10 +1043,15 @@
           outcomeId: nv.outcome_id || "",
         };
       } else if (venue === "kalshi" && ka && ka.american_equiv != null && Math.abs(ka.american_equiv) <= 185) {
+        let kaLine = ka.line != null ? Number(ka.line) : (ka.strike != null ? Number(ka.strike) : null);
+        if (market === "SPREAD" && ka.line == null && ka.label) {
+          const mSign = String(ka.label).match(/([+-]\s*\d+(?:\.\d+)?)/);
+          if (mSign) kaLine = Number(mSign[1].replace(/\s+/g, ""));
+        }
         activeQuote = {
           venue: "Kalshi",
           label: ka.label,
-          line: ka.strike,
+          line: kaLine,
           odds: ka.american_equiv,
           evPct: Number(ka.net_ev_pct),
           modelProb: Number(ka.model_prob),
