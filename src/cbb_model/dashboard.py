@@ -207,6 +207,7 @@ def build_cbb_dashboard_html(
       .metrics-row {{ grid-template-columns: repeat(2, 1fr); }}
     }}
   </style>
+  <script src="/push-ui.js?v=1" defer></script>
 </head>
 <body>
   <div class="container stack-lg">
@@ -230,6 +231,7 @@ def build_cbb_dashboard_html(
           </div>
         </div>
         <div class="badge-row">
+          <button id="btn-push-alerts" type="button" class="btn" title="Configure instant push notifications for NBA, NFL, CBB &amp; Buy Out alerts">🔔 Alerts</button>
           <select id="venueSelect" class="select" aria-label="Execution Venue">
             <option value="best">Best Exchange (Kalshi/Novig)</option>
             <option value="novig">Novig Priority</option>
