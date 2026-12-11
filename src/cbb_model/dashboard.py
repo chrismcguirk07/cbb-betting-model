@@ -260,6 +260,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
   </style>
   <script src="/push-ui.js?v=1" defer></script>
+  <script src="/kalshi-bulk.js?v=1" defer></script>
 </head>
 <body>
   <div class="container stack-lg">
@@ -319,6 +320,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         </nav>
         <button id="btn-novig-bulk-slip" type="button" class="btn" style="background:rgba(168,85,247,0.22);color:#e9d5ff;border:1px solid rgba(168,85,247,0.55);font-weight:800;" title="Load all unconfirmed recommended CBB bets into one Novig Singles bet slip" onclick="openNovigBulkSlip()">
           Bet All on Novig (<span id="novig-bulk-cnt" class="num">0</span>) &#8599;
+        </button>
+        <button id="btn-kalshi-bulk-slip" type="button" class="btn hidden" style="background:rgba(16,185,129,0.22);color:#a7f3d0;border:1px solid rgba(16,185,129,0.55);font-weight:800;" title="Review live Kalshi asks &amp; slip all unconfirmed recommended CBB bets" onclick="openKalshiBulkSlip()">
+          Bet All on Kalshi (<span id="kalshi-bulk-cnt" class="num">0</span>) &#8599;
         </button>
       </div>
     </header>
@@ -678,6 +682,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.querySelectorAll(".venue-col-hdr").forEach(th => { th.textContent = label; });
       const bulkBtn = document.getElementById("btn-novig-bulk-slip");
       if (bulkBtn) bulkBtn.classList.toggle("hidden", v === "kalshi");
+      const kBulkBtn = document.getElementById("btn-kalshi-bulk-slip");
+      if (kBulkBtn) kBulkBtn.classList.toggle("hidden", v !== "kalshi");
     }
 
     function cbbHeaders() {
@@ -1338,6 +1344,100 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       window.open(href, "_blank", "noopener");
     }
 
+    function getCbbUnconfirmedKalshiSingles(recData = null) {
+      const data = recData || getRecommendedRows();
+      const unconfAll = [...(data.spreads || []), ...(data.totals || [])].filter(
+        r => !r.isConfirmed && !r.isBuyout && r.game && r.game.state === "pre"
+      );
+      const matched = [];
+      const unmatched = [];
+      for (const r of unconfAll) {
+        const g = r.game;
+        const ka = r.ka;
+        const tk = ka ? String(ka.ticker || "").trim() : "";
+        const side = ka && String(ka.contract_side || "").trim().toLowerCase() === "no" ? "no" : "yes";
+        const item = {
+          uid: r.betId,
+          scope: r.market === "TOTAL" ? "TOTAL" : "SPREAD",
+          catTag: r.market === "TOTAL" ? "O/U" : "SPREAD",
+          label: r.label,
+          matchup: g.matchup,
+          timeLabel: g.status_detail || g.game_date || "",
+          evPct: ka && ka.net_ev_pct != null ? Number(ka.net_ev_pct) : Number(r.evPct || 0),
+          askCents: ka && ka.entry_price != null ? Math.round(Number(ka.entry_price) * 100) : null,
+          odds: ka && ka.american_equiv != null ? Number(ka.american_equiv) : Number(r.odds || -110),
+          stakeMult: r.stakeDollars > FLAT_STAKE ? Number((r.stakeDollars / FLAT_STAKE).toFixed(2)) : 1.0,
+          ticker: tk,
+          side,
+          url: buildCbbKalshiUrl(ka),
+          rowRef: r,
+        };
+        if (tk && tk.includes("-")) matched.push(item);
+        else unmatched.push(item);
+      }
+      return { all: unconfAll, matched, unmatched };
+    }
+
+    async function confirmBulkCbbBets(selectedItems, _btnEl, orderResByUid) {
+      const items = (selectedItems || []).filter(x => x && x.rowRef && x.rowRef.game);
+      if (!items.length) return;
+      const nowIso = new Date().toISOString();
+      let added = 0;
+      for (const it of items) {
+        const r = it.rowRef;
+        const g = r.game;
+        if (getTrackedBet(r.betId)) continue;
+        const ord = orderResByUid && typeof orderResByUid.get === "function" ? orderResByUid.get(String(it.uid)) : null;
+        TRACKER_STATE.deleted_ids = (TRACKER_STATE.deleted_ids || []).filter(id => id !== r.betId);
+        TRACKER_STATE.tracked_bets.unshift({
+          bet_id: r.betId,
+          game_id: g.game_id,
+          game_date: g.game_date,
+          matchup: g.matchup,
+          market: r.market,
+          side: r.side,
+          label: r.label,
+          entry_line: !isNaN(r.line) ? r.line : r.rec.line,
+          entry_odds: ord && ord.ok && ord.american_odds != null ? Number(ord.american_odds) : r.odds,
+          venue: "Kalshi",
+          stake_dollars: ord && ord.ok && ord.stake_dollars != null ? Number(ord.stake_dollars) : r.stakeDollars,
+          model_prob: r.activeQuote ? r.activeQuote.modelProb : r.rec.model_prob,
+          ev_pct: r.evPct,
+          kelly_pct: r.rec.kelly_pct,
+          confirmed_at: nowIso,
+          result: "PENDING",
+        });
+        added++;
+      }
+      if (added > 0) {
+        await saveTrackerState();
+        showToast(`Confirmed & locked in ${added} CBB Kalshi ${added === 1 ? "bet" : "bets"}.`, "ok");
+        renderAll();
+      }
+    }
+
+    function openKalshiBulkSlip() {
+      if (!window.KalshiBulkSlip) {
+        showToast("Kalshi Bulk Slip is still loading — try again in a second.", "");
+        return;
+      }
+      const { matched, unmatched } = getCbbUnconfirmedKalshiSingles();
+      window.KalshiBulkSlip.open({
+        league: "CBB",
+        items: matched,
+        unmatched,
+        defaultStake: FLAT_STAKE,
+        browseUrl: CBB_KALSHI_BROWSE_URL,
+        scopes: [
+          { key: "ALL", label: "All" },
+          { key: "SPREAD", label: "Spreads" },
+          { key: "TOTAL", label: "O/U" },
+        ],
+        onToast: showToast,
+        onConfirmAll: confirmBulkCbbBets,
+      });
+    }
+
     function summarizeBets(bets) {
       let wins = 0, losses = 0, pushes = 0, pending = 0, staked = 0, net = 0;
       for (const b of bets) {
@@ -1397,9 +1497,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       // Novig bulk button
       const unconfNovig = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && r.nv && r.nv.outcome_id);
+      const unconfAll = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout);
       const bulkBtn = document.getElementById("btn-novig-bulk-slip");
       if (bulkBtn) {
-        const unconfAll = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout);
         if (totalRecs > 0 && unconfAll.length === 0) {
           bulkBtn.innerHTML = `All Bets Confirmed &#10003;`;
           bulkBtn.style.background = "rgba(16,185,129,0.16)";
@@ -1410,6 +1510,23 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           bulkBtn.style.background = "rgba(168,85,247,0.22)";
           bulkBtn.style.color = "#e9d5ff";
           bulkBtn.style.borderColor = "rgba(168,85,247,0.55)";
+        }
+      }
+
+      // Kalshi bulk button
+      const kBulk = getCbbUnconfirmedKalshiSingles(recData);
+      const kBulkBtn = document.getElementById("btn-kalshi-bulk-slip");
+      if (kBulkBtn) {
+        if (totalRecs > 0 && unconfAll.length === 0) {
+          kBulkBtn.innerHTML = `All Bets Confirmed &#10003;`;
+          kBulkBtn.style.background = "rgba(16,185,129,0.16)";
+          kBulkBtn.style.color = "#a7f3d0";
+          kBulkBtn.style.borderColor = "rgba(16,185,129,0.45)";
+        } else {
+          kBulkBtn.innerHTML = `Bet All on Kalshi (<span id="kalshi-bulk-cnt" class="num">${kBulk.matched.length}</span>) &#8599;`;
+          kBulkBtn.style.background = "rgba(16,185,129,0.22)";
+          kBulkBtn.style.color = "#a7f3d0";
+          kBulkBtn.style.borderColor = "rgba(16,185,129,0.55)";
         }
       }
 
