@@ -205,6 +205,14 @@ def test_dashboard_html_renders_valid_js_and_unified_nav(tmp_path: Path):
     assert "/api/cbb/state" in html
     assert 'data-filter="bpi"' in html
     assert "bpiBadgeHtml" in html
+    assert "top-split" in html
+    assert "highConfSpreadsBody" in html
+    assert "highConfTotalsBody" in html
+    assert "teaserLegsList" in html
+    assert "gamesGrid" in html
+    assert "btn-push-alerts" in html
+    assert "btn-novig-bulk-slip" in html
+    assert "/styles.css?v=349" in html
 
     # Verify embedded JS parses cleanly with Node VM
     res = subprocess.run(
