@@ -255,7 +255,12 @@ def build_live_cbb_slate(
                 raw_agrees_with_anchored=(raw_edge_pts > 0.25),
                 market_kind="spread",
             )
-            if bpi_status == "STRONG AGREE" and best_ev_110 >= 2.5 and steam["status"] != "STEAMED":
+            if (
+                bpi_status == "STRONG AGREE"
+                and best_ev_110 >= 2.5
+                and raw_edge_pts > 0.0
+                and steam["status"] not in {"STEAMED", "REVERSE MOVE"}
+            ):
                 tier = "STRONG"
                 tier_reason = f"+{best_ev_110:.1f}% EV · BPI Strong Agree (+{bpi_edge:.1f} pts; 56.1% 4-yr ATS)"
             elif bpi_status == "TRAP" and tier in {"STRONG", "PLAY", "LEAN"}:
@@ -264,6 +269,12 @@ def build_live_cbb_slate(
             if steam["status"] == "STEAMED" and tier in {"STRONG", "PLAY"}:
                 tier = "LEAN"
                 tier_reason = f"Already steamed {steam['move_toward_us']:+.1f} pts vs open — check Kalshi/Novig lag"
+            elif steam["status"] == "REVERSE MOVE" and tier in {"STRONG", "PLAY"}:
+                tier = "LEAN"
+                tier_reason = f"⚠ Reverse line move ({steam['move_toward_us']:+.1f} pts against us) — sharp money on other side"
+            if best_odds < -140 and tier in {"STRONG", "PLAY"}:
+                tier = "LEAN"
+                tier_reason = f"Heavy favorite juice ({best_odds}) exceeds -140 cap"
             sp_rec = {
                 "side": "HOME" if pick_home else "AWAY",
                 "team": pick_team,
@@ -309,16 +320,26 @@ def build_live_cbb_slate(
                 cur_line=float(mkt_tot),
                 favorable_sign=(1.0 if pick_over else -1.0),
             )
-            tier, tier_reason = _classify_play_tier(
-                best_ev_pct=best_ev_110,
-                edge_pts=edge_pts,
-                min_d1_gp=float(fr.get("min_d1_gp", 0.0)),
-                raw_agrees_with_anchored=(raw_edge_pts > 0.25),
-                market_kind="total",
-            )
+            min_gp_t = float(fr.get("min_d1_gp", 0.0))
+            if (float(mkt_tot) >= 165.0 or float(mkt_tot) <= 122.0) and min_gp_t < 8.0:
+                tier, tier_reason = "LEAN", f"Extreme total ({float(mkt_tot):.1f}) on <8 D1 games — high-variance guard"
+            else:
+                tier, tier_reason = _classify_play_tier(
+                    best_ev_pct=best_ev_110,
+                    edge_pts=edge_pts,
+                    min_d1_gp=min_gp_t,
+                    raw_agrees_with_anchored=(raw_edge_pts > 0.25),
+                    market_kind="total",
+                )
             if steam["status"] == "STEAMED" and tier in {"STRONG", "PLAY"}:
                 tier = "LEAN"
                 tier_reason = f"Already steamed {steam['move_toward_us']:+.1f} pts vs open — check Kalshi/Novig lag"
+            elif steam["status"] == "REVERSE MOVE" and tier in {"STRONG", "PLAY"}:
+                tier = "LEAN"
+                tier_reason = f"⚠ Reverse line move ({steam['move_toward_us']:+.1f} pts against us) — sharp money on other side"
+            if best_odds < -140 and tier in {"STRONG", "PLAY"}:
+                tier = "LEAN"
+                tier_reason = f"Heavy favorite juice ({best_odds}) exceeds -140 cap"
             tot_rec = {
                 "side": side_lbl,
                 "line": round(float(mkt_tot), 1),

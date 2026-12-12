@@ -490,7 +490,7 @@
         <div class="sec-head">
           <div>
             <h2 class="sec-title">Results &amp; Trending</h2>
-            <p class="sec-sub">Confirmed CBB Spreads, Over/Unders &amp; 5-Pt Teasers &middot; $25 standard unit ($37.50 / 1.5u BPI Strong) &middot; Auto-graded via ESPN final scores</p>
+            <p class="sec-sub">Confirmed CBB Spreads, Over/Unders &amp; 5-Pt Teasers &middot; $25 flat unit (1.0u) &middot; Auto-graded via ESPN final scores</p>
           </div>
           <div class="badge-row">
             <button id="btn-toggle-manual" type="button" class="btn" onclick="toggleManualForm()">+ Manual Bet</button>
@@ -630,7 +630,7 @@
     let TRACKER_FILTER = "all";
     let CURRENT_TEASER = null;
     const FLAT_STAKE = 25;
-    const HIGH_CONF_STAKE = 37.5;
+    const HIGH_CONF_STAKE = 25;
     const TEASER_STAKE = 10;
     const TEASER_ODDS = 140;
     const TEASER_DEC = 2.4;
@@ -1077,9 +1077,10 @@
       const isConfirmed = Boolean(tracked);
       const isBuyout = isConfirmed && isBetBuyoutAlert(tracked);
 
-      // Prefer selected venue quote if within reasonable main-line odds range (-185 to +185)
+      // Prefer selected venue quote within playable odds bounds (-140 max favorite juice to +185 underdog)
+      const isPlayableOdds = (o) => o != null && !isNaN(Number(o)) && Number(o) >= -140 && Number(o) <= 185;
       let activeQuote = null;
-      if (venue === "novig" && nv && nv.american_odds != null && Math.abs(nv.american_odds) <= 185) {
+      if (venue === "novig" && nv && isPlayableOdds(nv.american_odds)) {
         activeQuote = {
           venue: "Novig",
           label: nv.label,
@@ -1090,7 +1091,7 @@
           url: nv.url,
           outcomeId: nv.outcome_id || "",
         };
-      } else if (venue === "kalshi" && ka && ka.american_equiv != null && Math.abs(ka.american_equiv) <= 185) {
+      } else if (venue === "kalshi" && ka && isPlayableOdds(ka.american_equiv)) {
         let kaLine = ka.line != null ? Number(ka.line) : (ka.strike != null ? Number(ka.strike) : null);
         if (market === "SPREAD" && ka.line == null && ka.label) {
           const mSign = String(ka.label).match(/([+-]\s*\d+(?:\.\d+)?)/);
@@ -1140,13 +1141,16 @@
         }
       }
 
-      // Compute exact point edge & BPI consensus for the actual displayed side
+      // Compute exact anchored & raw point edges + BPI consensus for the actual displayed side
       let edgePts = Number(rec.edge_pts || 0);
+      let rawEdgePts = rec.raw_edge_pts != null ? Number(rec.raw_edge_pts) : edgePts;
       let effRec = rec;
       if (market === "SPREAD" && g.model_margin != null && !isNaN(displayLine)) {
         const impliedHomeSpread = displaySide === "HOME" ? displayLine : -displayLine;
         const mktMargin = -impliedHomeSpread;
         edgePts = displaySide === "HOME" ? (Number(g.model_margin) - mktMargin) : (mktMargin - Number(g.model_margin));
+        const rawM = g.raw_model_margin != null ? Number(g.raw_model_margin) : Number(g.model_margin);
+        rawEdgePts = displaySide === "HOME" ? (rawM - mktMargin) : (mktMargin - rawM);
         if (g.bpi_home_mov != null) {
           const bpiEdge = Number(((displaySide === "HOME" ? (Number(g.bpi_home_mov) - mktMargin) : (mktMargin - Number(g.bpi_home_mov)))).toFixed(2));
           const bpiStatus = bpiEdge >= 1.5 ? "STRONG AGREE" : (bpiEdge > 0 ? "AGREES" : (bpiEdge <= -2.5 ? "TRAP" : "NEUTRAL"));
@@ -1154,19 +1158,29 @@
         }
       } else if (market === "TOTAL" && g.model_total != null && !isNaN(displayLine)) {
         edgePts = displaySide === "OVER" ? (Number(g.model_total) - displayLine) : (displayLine - Number(g.model_total));
+        const rawT = g.raw_model_total != null ? Number(g.raw_model_total) : Number(g.model_total);
+        rawEdgePts = displaySide === "OVER" ? (rawT - displayLine) : (displayLine - rawT);
       }
+
+      const rawAgrees = rawEdgePts > 0;
+      const minD1Gp = Math.min(Number(g.home_d1_gp ?? 10), Number(g.away_d1_gp ?? 10));
+      const isExtremeTotalSmallSample = market === "TOTAL" && !isNaN(displayLine) && (displayLine >= 165 || displayLine <= 122) && minD1Gp < 8;
+      const isBadSteam = ["STEAMED", "REVERSE MOVE"].includes(rec.steam_status);
+      const oddsOk = isPlayableOdds(displayOdds);
 
       const isBpiStrong = market === "SPREAD" && effRec.bpi_status === "STRONG AGREE";
       const isBpiTrap = market === "SPREAD" && effRec.bpi_status === "TRAP";
-      const isHighConf = (rec.tier === "STRONG" && displaySide === rec.side) || (isBpiStrong && displayEv >= 2.5);
+      const isHighConf = rawAgrees && !isBadSteam && oddsOk && !isExtremeTotalSmallSample
+        && ((rec.tier === "STRONG" && displaySide === rec.side) || (isBpiStrong && displayEv >= 2.5));
+      // Strict flat 1.0u ($25) sizing on all new CBB bets (preserve existing recorded stake on confirmed tickets)
       const stakeDollars = (isConfirmed && tracked && tracked.stake_dollars != null)
         ? Number(tracked.stake_dollars)
-        : (isHighConf ? HIGH_CONF_STAKE : FLAT_STAKE);
-      const unitMult = isHighConf ? 1.5 : 1.0;
+        : FLAT_STAKE;
+      const unitMult = Number((stakeDollars / FLAT_STAKE).toFixed(2));
 
       const isStarted = isCbbGameStarted(g);
-      const qualifiesModel = ["STRONG", "PLAY"].includes(rec.tier) && !isBpiTrap;
-      const qualifiesVenue = Boolean(activeQuote && activeQuote.evPct >= 3.5 && rec.steam_status !== "STEAMED" && !isBpiTrap);
+      const qualifiesModel = ["STRONG", "PLAY"].includes(rec.tier) && rawAgrees && !isBpiTrap && !isBadSteam && oddsOk && !isExtremeTotalSmallSample;
+      const qualifiesVenue = Boolean(activeQuote && activeQuote.evPct >= 3.5 && rawAgrees && !isBadSteam && !isBpiTrap && oddsOk && !isExtremeTotalSmallSample);
       const qualifies = !isStarted && (qualifiesModel || qualifiesVenue);
 
       const fairLineStr = market === "SPREAD"
@@ -1195,6 +1209,8 @@
         odds: displayOdds,
         evPct: displayEv,
         edgePts,
+        rawEdgePts,
+        rawAgrees,
         fairLineStr,
         fairSubStr,
         isBpiStrong,
@@ -1647,7 +1663,7 @@
             ? `<button type="button" class="badge-buyout btn-buyout-action" title="${esc(r.buyoutMsg)} — click to buy out &amp; remove" onclick="event.stopPropagation(); buyOutBet('${esc(r.betId)}')">&#9888; BUY OUT</button>`
             : "";
           const highConfBadge = (!r.isBuyout && r.isHighConf)
-            ? `<span class="badge badge-amber" style="background:rgba(245,158,11,0.20);color:#fde68a;border:1px solid rgba(245,158,11,0.5);font-weight:800;">1.5u</span>`
+            ? `<span class="badge badge-emerald" style="font-weight:800;">STRONG</span>`
             : "";
           const rowStyle = (!r.isStarted && r.isBuyout)
             ? ""
@@ -1685,7 +1701,7 @@
               </td>
               <td class="num fw-extra ${(!r.isStarted && r.isBuyout) ? "text-rose" : (r.evPct >= 0 ? "text-emerald" : "text-amber")}">${evHtml}</td>
               <td>${venueCellHtml}</td>
-              <td class="text-right num fw-bold">$${fmtStake(r.stakeDollars)}${r.isHighConf ? `<div class="fs-11 text-amber fw-bold">${r.unitMult.toFixed(1)}u</div>` : ""}</td>
+              <td class="text-right num fw-bold">$${fmtStake(r.stakeDollars)}</td>
               <td class="text-right">${confirmBtn}</td>
             </tr>`;
         }).join("");
