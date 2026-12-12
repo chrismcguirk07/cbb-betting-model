@@ -2366,6 +2366,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     initVenueFromStorage();
     renderAll();
     refreshLiveData(false);
+    if (window.location.protocol.startsWith("http")) {
+      setInterval(() => refreshLiveData(false), 60000);
+    }
   </script>
 </body>
 </html>
