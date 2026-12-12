@@ -1419,19 +1419,397 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       renderAll();
     }
 
-    function openNovigBulkSlip() {
-      const { spreads, totals } = getRecommendedRows();
-      const unconf = [...spreads, ...totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.nv && r.nv.outcome_id);
-      if (!unconf.length) {
-        showToast("No unconfirmed CBB plays with live Novig outcome IDs right now — opening Novig markets.", "");
-        window.open("https://novig.com/markets", "_blank", "noopener");
-        return;
+    function getCbbUnconfirmedNovigSingles(recData = null) {
+      const data = recData || getRecommendedRows();
+      const unconfAll = [...(data.spreads || []), ...(data.totals || [])].filter(
+        r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.game && !isCbbGameStarted(r.game)
+      );
+      const matched = [];
+      const unmatched = [];
+      for (const r of unconfAll) {
+        const g = r.game;
+        const nv = r.nv;
+        const oid = nv && nv.outcome_id ? String(nv.outcome_id).trim() : "";
+        const nvUrl = nv && nv.url ? String(nv.url).trim() : "";
+        const hasNovig = Boolean(oid || nvUrl);
+        const evPct = (nv && nv.net_ev_pct != null && !isNaN(Number(nv.net_ev_pct)))
+          ? Number(nv.net_ev_pct)
+          : Number(r.evPct || 0);
+        const odds = (nv && nv.american_odds != null && !isNaN(Number(nv.american_odds)))
+          ? Number(nv.american_odds)
+          : Number(r.odds || -110);
+        const item = {
+          uid: r.betId,
+          scope: r.market === "TOTAL" ? "TOTAL" : "SPREAD",
+          catTag: r.market === "TOTAL" ? "O/U" : "SPREAD",
+          label: (nv && nv.label) ? String(nv.label) : r.label,
+          matchup: g.matchup,
+          gameKey: String(g.game_id || g.matchup || r.betId),
+          timeLabel: g.status_detail || g.game_date || "",
+          sortTime: r.sortTime,
+          evPct,
+          odds,
+          outcomeId: oid,
+          nvUrl,
+          hasNovig,
+          rowRef: r,
+        };
+        if (hasNovig) matched.push(item);
+        else unmatched.push(item);
       }
-      const oids = unconf.slice(0, 12).map(r => r.nv.outcome_id).join(",");
-      const href = IS_MOBILE_UA
-        ? `novigapp://events/${oids}/novig/${FLAT_STAKE}`
-        : `https://novig.com/events/${oids}/novig/${FLAT_STAKE}`;
-      window.open(href, "_blank", "noopener");
+      const byTip = (a, b) => (a.sortTime - b.sortTime) || (b.evPct - a.evPct);
+      matched.sort(byTip);
+      unmatched.sort(byTip);
+      return { all: unconfAll, matched, unmatched };
+    }
+
+    function partitionIntoCbbGameSafeWaves(selectedItems, maxPerWave = 10) {
+      const waves = [];
+      for (const item of selectedItems || []) {
+        const gameKey = String(item.gameKey || item.matchup || item.uid || "").trim();
+        let placed = false;
+        for (const w of waves) {
+          if (w.length < maxPerWave && !w.some(x => String(x.gameKey || x.matchup || x.uid || "").trim() === gameKey)) {
+            w.push(item);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) waves.push([item]);
+      }
+      return waves;
+    }
+
+    function buildCbbNovigSingleHref(item, stake = FLAT_STAKE) {
+      const amt = Math.max(1, Math.round(Number(stake || FLAT_STAKE)));
+      if (item && item.outcomeId) {
+        return IS_MOBILE_UA
+          ? `novigapp://events/${item.outcomeId}/novig/${amt}`
+          : `https://novig.com/events/${item.outcomeId}/novig/${amt}`;
+      }
+      if (item && item.nvUrl) return item.nvUrl;
+      return IS_MOBILE_UA ? "novigapp://" : "https://novig.com/markets";
+    }
+
+    function buildCbbNovigSlipHref(items, stake = FLAT_STAKE) {
+      const amt = Math.max(1, Math.round(Number(stake || FLAT_STAKE)));
+      const oids = [...new Set((items || []).map(x => x && x.outcomeId).filter(Boolean))];
+      if (oids.length) {
+        return IS_MOBILE_UA
+          ? `novigapp://events/${oids.join(",")}/novig/${amt}`
+          : `https://novig.com/events/${oids.join(",")}/novig/${amt}`;
+      }
+      if (items && items.length === 1 && items[0].nvUrl) return items[0].nvUrl;
+      return IS_MOBILE_UA ? "novigapp://" : "https://novig.com/markets";
+    }
+
+    let _cbbNbmState = { scope: "ALL", excluded: new Set(), stakeByUid: new Map(), defaultStake: FLAT_STAKE };
+
+    function getCbbNovigRowStake(uid) {
+      if (_cbbNbmState.stakeByUid.has(uid)) {
+        const v = Number(_cbbNbmState.stakeByUid.get(uid));
+        if (Number.isFinite(v) && v >= 1) return Math.min(5000, Math.round(v * 100) / 100);
+      }
+      return Math.max(1, Math.min(5000, Number(_cbbNbmState.defaultStake || FLAT_STAKE)));
+    }
+
+    function ensureCbbNovigBulkModal() {
+      let el = document.getElementById("novig-bulk-modal");
+      if (el) return el;
+      const targetAttr = IS_MOBILE_UA ? "" : ' target="_blank" rel="noopener noreferrer"';
+      el = document.createElement("div");
+      el.id = "novig-bulk-modal";
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-modal", "true");
+      el.style.cssText = "position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);padding:14px;";
+      el.innerHTML = `
+        <div style="width:100%;max-width:560px;max-height:90vh;display:flex;flex-direction:column;background:#0f172a;border:1px solid rgba(168,85,247,0.5);border-radius:14px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.65);color:#f1f5f9;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#d8b4fe;">Novig Bulk Singles Slip</div>
+              <div id="nbm-title" style="font-size:16px;font-weight:800;margin-top:2px;">All Unconfirmed CBB Bets</div>
+              <div id="nbm-sub" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">Only adds picks not yet confirmed &amp; locked in.</div>
+            </div>
+            <button id="nbm-close" type="button" aria-label="Close" style="background:transparent;border:none;color:#94a3b8;font-size:22px;cursor:pointer;line-height:1;">&times;</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <div id="nbm-scopes" class="badge-row" style="gap:6px;">
+                <button type="button" class="pill pill-active" data-nbm-scope="ALL">All</button>
+                <button type="button" class="pill" data-nbm-scope="SPREAD">Spreads</button>
+                <button type="button" class="pill" data-nbm-scope="TOTAL">O/U</button>
+              </div>
+              <button id="nbm-select-all" type="button" class="btn btn-xs" style="background:#0b1220;border-color:#334155;color:#cbd5e1;">Select All</button>
+              <button id="nbm-clear-all" type="button" class="btn btn-xs" style="background:#0b1220;border-color:#334155;color:#cbd5e1;">Clear</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <label for="nbm-stake" style="font-size:11.5px;color:#94a3b8;font-weight:600;">Set All ($)</label>
+              <input id="nbm-stake" type="number" inputmode="decimal" min="1" max="5000" step="1" value="${FLAT_STAKE}" style="width:68px;padding:4px 7px;border-radius:7px;background:#020617;border:1px solid #334155;color:#f8fafc;font-weight:700;font-size:12px;" />
+            </div>
+          </div>
+          <div style="background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3);border-radius:9px;padding:8px 10px;font-size:11.5px;color:#e9d5ff;margin-bottom:10px;line-height:1.4;">
+            <strong>Tip:</strong> Loads all checked picks into your Novig slip at once. Inside Novig, tap the <strong>Singles / Straight</strong> tab to place each individually (instead of Parlay). If multiple picks share a game (Spread + O/U) or exceed 10 legs, use the 1-per-game waves below. After placing, tap <strong>Confirm &amp; Lock In</strong> below to track them in your dashboard.
+          </div>
+          <div id="nbm-list" style="overflow-y:auto;flex:1;min-height:80px;max-height:42vh;display:flex;flex-direction:column;gap:6px;padding-right:2px;margin-bottom:10px;"></div>
+          <div id="nbm-unmatched" style="display:none;font-size:11px;color:#94a3b8;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;margin-bottom:10px;"></div>
+          <div id="nbm-batches" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <a id="nbm-open" href="novigapp://"${targetAttr} class="btn" style="width:100%;padding:10px;font-weight:800;text-align:center;text-decoration:none;background:rgba(168,85,247,0.3);color:#f3e8ff;border:1px solid rgba(168,85,247,0.65);">Open Singles in Novig &#8599;</a>
+            <button id="nbm-confirm-all" type="button" class="btn btn-primary" style="width:100%;padding:9px;font-weight:800;">Confirm &amp; Lock In Selected Bets &#10003;</button>
+          </div>
+        </div>`;
+      document.body.appendChild(el);
+      el.addEventListener("click", (e) => { if (e.target === el) el.style.display = "none"; });
+      el.querySelector("#nbm-close").addEventListener("click", () => { el.style.display = "none"; });
+      el.querySelector("#nbm-stake").addEventListener("input", () => {
+        const raw = Number(el.querySelector("#nbm-stake").value);
+        if (!Number.isFinite(raw) || raw < 1) return;
+        const val = Math.min(5000, Math.round(raw * 100) / 100);
+        _cbbNbmState.defaultStake = val;
+        _cbbNbmState.stakeByUid.clear();
+        el.querySelectorAll("[data-nbm-stake-uid]").forEach(inp => {
+          inp.value = fmtStake(val);
+        });
+        updateCbbNovigBulkSummaryAndActions();
+      });
+      el.querySelectorAll("[data-nbm-scope]").forEach(b => {
+        b.addEventListener("click", () => {
+          _cbbNbmState.scope = b.dataset.nbmScope;
+          renderCbbNovigBulkModal();
+        });
+      });
+      el.querySelector("#nbm-select-all").addEventListener("click", () => {
+        const { matched } = getCbbUnconfirmedNovigSingles();
+        const visible = _cbbNbmState.scope === "ALL" ? matched : matched.filter(x => x.scope === _cbbNbmState.scope);
+        visible.forEach(x => _cbbNbmState.excluded.delete(x.uid));
+        renderCbbNovigBulkModal();
+      });
+      el.querySelector("#nbm-clear-all").addEventListener("click", () => {
+        const { matched } = getCbbUnconfirmedNovigSingles();
+        const visible = _cbbNbmState.scope === "ALL" ? matched : matched.filter(x => x.scope === _cbbNbmState.scope);
+        visible.forEach(x => _cbbNbmState.excluded.add(x.uid));
+        renderCbbNovigBulkModal();
+      });
+      return el;
+    }
+
+    function updateCbbNovigBulkSummaryAndActions(cachedData = null) {
+      const el = ensureCbbNovigBulkModal();
+      const { all, matched } = cachedData || getCbbUnconfirmedNovigSingles();
+      const defaultStake = Math.max(1, Math.min(5000, Number(_cbbNbmState.defaultStake || FLAT_STAKE)));
+      const targetAttr = IS_MOBILE_UA ? "" : ' target="_blank" rel="noopener noreferrer"';
+      const visibleMatched = _cbbNbmState.scope === "ALL" ? matched : matched.filter(x => x.scope === _cbbNbmState.scope);
+      const selected = visibleMatched.filter(x => !_cbbNbmState.excluded.has(x.uid));
+      const totalRisk = selected.reduce((acc, item) => acc + getCbbNovigRowStake(item.uid), 0);
+
+      el.querySelector("#nbm-title").textContent = all.length === 0
+        ? "All Recommended CBB Bets Confirmed"
+        : `${selected.length} Unconfirmed CBB ${selected.length === 1 ? "Bet" : "Bets"} Ready for Novig`;
+      el.querySelector("#nbm-sub").textContent = all.length === 0
+        ? "Every active CBB recommendation is already confirmed & locked in your tracker."
+        : `$${fmtStake(totalRisk)} total across ${selected.length} single ${selected.length === 1 ? "bet" : "bets"} (default $${fmtStake(defaultStake)}/bet · edit any bet below)`;
+
+      // Sync individual row Novig links with any edited stake without redrawing inputs
+      for (const item of visibleMatched) {
+        const safeUid = (typeof CSS !== "undefined" && typeof CSS.escape === "function")
+          ? CSS.escape(item.uid)
+          : String(item.uid).replace(/"/g, '\\"');
+        const linkEl = el.querySelector(`[data-nbm-single-uid="${safeUid}"]`);
+        if (linkEl) {
+          const rowStake = getCbbNovigRowStake(item.uid);
+          linkEl.href = buildCbbNovigSingleHref(item, rowStake);
+          linkEl.title = `Open just this $${fmtStake(rowStake)} single bet on Novig`;
+        }
+      }
+
+      const openBtn = el.querySelector("#nbm-open");
+      const confirmBtn = el.querySelector("#nbm-confirm-all");
+      const batchesEl = el.querySelector("#nbm-batches");
+      const slipStake = Math.round(defaultStake);
+      if (selected.length) {
+        openBtn.href = buildCbbNovigSlipHref(selected, slipStake);
+        openBtn.textContent = `Open All ${selected.length} ${selected.length === 1 ? "Single" : "Singles"} in Novig App \u2197`;
+        openBtn.style.pointerEvents = "auto";
+        openBtn.style.opacity = "1";
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = `Confirm & Lock In All ${selected.length} ${selected.length === 1 ? "Bet" : "Bets"} ($${fmtStake(totalRisk)}) \u2713`;
+        confirmBtn.onclick = () => confirmBulkCbbNovigBets(selected, confirmBtn);
+      } else {
+        openBtn.href = IS_MOBILE_UA ? "novigapp://" : "https://novig.com/markets";
+        openBtn.textContent = "No Unconfirmed Bets Selected";
+        openBtn.style.pointerEvents = "none";
+        openBtn.style.opacity = "0.5";
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Confirm & Lock In Selected Bets \u2713";
+        confirmBtn.onclick = null;
+      }
+
+      const waves = partitionIntoCbbGameSafeWaves(selected, 10);
+      if (waves.length > 1) {
+        batchesEl.style.display = "flex";
+        batchesEl.innerHTML = `<span style="font-size:11px;color:#94a3b8;align-self:center;">1-per-game waves (avoids same-game parlay grouping):</span>` + waves.map((w, idx) =>
+          `<a href="${esc(buildCbbNovigSlipHref(w, slipStake))}"${targetAttr} class="btn btn-xs" style="background:rgba(168,85,247,0.18);color:#e9d5ff;border-color:rgba(168,85,247,0.45);text-decoration:none;">Wave ${idx + 1} (${w.length}) &#8599;</a>`
+        ).join("");
+      } else {
+        batchesEl.style.display = "none";
+        batchesEl.innerHTML = "";
+      }
+    }
+
+    function renderCbbNovigBulkModal() {
+      const el = ensureCbbNovigBulkModal();
+      const data = getCbbUnconfirmedNovigSingles();
+      const { all, matched, unmatched } = data;
+      const targetAttr = IS_MOBILE_UA ? "" : ' target="_blank" rel="noopener noreferrer"';
+
+      const cntAll = matched.length;
+      const cntSpreads = matched.filter(x => x.scope === "SPREAD").length;
+      const cntTotals = matched.filter(x => x.scope === "TOTAL").length;
+      el.querySelectorAll("[data-nbm-scope]").forEach(b => {
+        const sc = b.dataset.nbmScope;
+        b.classList.toggle("pill-active", sc === _cbbNbmState.scope);
+        if (sc === "ALL") b.textContent = `All (${cntAll})`;
+        else if (sc === "SPREAD") b.textContent = `Spreads (${cntSpreads})`;
+        else if (sc === "TOTAL") b.textContent = `O/U (${cntTotals})`;
+      });
+
+      const visibleMatched = _cbbNbmState.scope === "ALL" ? matched : matched.filter(x => x.scope === _cbbNbmState.scope);
+      const visibleUnmatched = _cbbNbmState.scope === "ALL" ? unmatched : unmatched.filter(x => x.scope === _cbbNbmState.scope);
+
+      const listEl = el.querySelector("#nbm-list");
+      if (!visibleMatched.length) {
+        listEl.innerHTML = `<div class="text-center text-muted" style="padding:18px;font-size:12.5px;">${
+          all.length === 0
+            ? "Nothing to add — all recommended CBB picks are already confirmed &amp; locked in!"
+            : "No unconfirmed CBB picks in this tab have a live Novig market right now."
+        }</div>`;
+      } else {
+        listEl.innerHTML = visibleMatched.map(item => {
+          const checked = !_cbbNbmState.excluded.has(item.uid);
+          const rowStake = getCbbNovigRowStake(item.uid);
+          const catCls = item.catTag === "O/U" ? "badge-sky" : "badge-amber";
+          const singleHref = buildCbbNovigSingleHref(item, rowStake);
+          return `
+            <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid ${checked ? "rgba(168,85,247,0.45)" : "#1e293b"};background:#020617;">
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;cursor:pointer;">
+                <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <input type="checkbox" data-nbm-uid="${esc(item.uid)}" ${checked ? "checked" : ""} style="accent-color:#a855f7;width:15px;height:15px;flex-shrink:0;" />
+                  <span style="min-width:0;">
+                    <span style="display:block;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(item.label)}</span>
+                    <span style="display:block;font-size:11px;color:#94a3b8;">${esc(item.matchup)}${item.timeLabel ? ` &middot; ${esc(item.timeLabel)}` : ""}</span>
+                  </span>
+                </span>
+                <span style="text-align:right;white-space:nowrap;flex-shrink:0;">
+                  <span class="badge ${catCls}" style="font-size:9.5px;padding:1px 6px;">${item.catTag}</span>
+                  <span class="num fw-bold" style="font-size:12px;margin-left:4px;">${fmtOdds(item.odds)}</span>
+                  <span class="num text-emerald" style="font-size:11px;display:block;">${fmtSign(item.evPct, 1)}% EV</span>
+                </span>
+              </label>
+              <span style="display:inline-flex;align-items:center;gap:2px;background:#0b1220;border:1px solid #334155;border-radius:7px;padding:2px 5px;flex-shrink:0;" title="Custom stake ($) for this bet">
+                <span style="font-size:11px;color:#94a3b8;font-weight:700;">$</span>
+                <input type="number" inputmode="decimal" min="1" max="5000" step="1" data-nbm-stake-uid="${esc(item.uid)}" value="${fmtStake(rowStake)}" style="width:44px;background:transparent;border:none;outline:none;color:#f8fafc;font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;" />
+              </span>
+              <a href="${esc(singleHref)}"${targetAttr} data-nbm-single-uid="${esc(item.uid)}" class="venue-badge-novig" style="text-decoration:none;flex-shrink:0;" title="Open just this $${fmtStake(rowStake)} single bet on Novig">Novig &#8599;</a>
+            </div>`;
+        }).join("");
+
+        listEl.querySelectorAll("[data-nbm-uid]").forEach(cb => {
+          cb.addEventListener("change", () => {
+            const uid = cb.dataset.nbmUid;
+            if (cb.checked) _cbbNbmState.excluded.delete(uid);
+            else _cbbNbmState.excluded.add(uid);
+            renderCbbNovigBulkModal();
+          });
+        });
+
+        listEl.querySelectorAll("[data-nbm-stake-uid]").forEach(inp => {
+          inp.addEventListener("input", () => {
+            const uid = inp.dataset.nbmStakeUid;
+            const raw = Number(inp.value);
+            if (!Number.isFinite(raw) || raw < 1) return;
+            _cbbNbmState.stakeByUid.set(uid, Math.min(5000, Math.round(raw * 100) / 100));
+            updateCbbNovigBulkSummaryAndActions();
+          });
+        });
+      }
+
+      const unmEl = el.querySelector("#nbm-unmatched");
+      if (visibleUnmatched.length) {
+        unmEl.style.display = "block";
+        unmEl.innerHTML = `<strong style="color:#cbd5e1;">Not currently listed on Novig (${visibleUnmatched.length}):</strong> ${visibleUnmatched.map(u => esc(u.label)).join(" &middot; ")}`;
+      } else {
+        unmEl.style.display = "none";
+      }
+
+      updateCbbNovigBulkSummaryAndActions(data);
+    }
+
+    async function confirmBulkCbbNovigBets(selectedItems, btnEl) {
+      const items = (selectedItems || []).filter(x => x && x.rowRef && x.rowRef.game);
+      if (!items.length) return;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = `Locking ${items.length} ${items.length === 1 ? "bet" : "bets"}...`;
+      }
+      const nowIso = new Date().toISOString();
+      let added = 0;
+      for (const it of items) {
+        const r = it.rowRef;
+        const g = r.game;
+        if (getTrackedBet(r.betId)) continue;
+        const rowStake = getCbbNovigRowStake(it.uid);
+        const nv = r.nv;
+        const entryLine = (nv && nv.line != null && !isNaN(Number(nv.line)))
+          ? Number(nv.line)
+          : (!isNaN(r.line) ? r.line : r.rec.line);
+        const entryOdds = (nv && nv.american_odds != null && !isNaN(Number(nv.american_odds)))
+          ? Number(nv.american_odds)
+          : r.odds;
+        const entryProb = (nv && nv.model_prob != null && !isNaN(Number(nv.model_prob)))
+          ? Number(nv.model_prob)
+          : (r.activeQuote ? r.activeQuote.modelProb : r.rec.model_prob);
+        TRACKER_STATE.deleted_ids = (TRACKER_STATE.deleted_ids || []).filter(id => id !== r.betId);
+        TRACKER_STATE.tracked_bets.unshift({
+          bet_id: r.betId,
+          game_id: g.game_id,
+          game_date: g.game_date,
+          matchup: g.matchup,
+          market: r.market,
+          side: r.side,
+          label: it.label || r.label,
+          entry_line: entryLine,
+          entry_odds: entryOdds,
+          venue: "Novig",
+          stake_dollars: rowStake,
+          model_prob: entryProb,
+          ev_pct: it.evPct != null ? it.evPct : r.evPct,
+          kelly_pct: r.rec.kelly_pct,
+          confirmed_at: nowIso,
+          result: "PENDING",
+        });
+        added++;
+      }
+      if (added > 0) {
+        await saveTrackerState();
+      }
+      const modal = document.getElementById("novig-bulk-modal");
+      if (modal) modal.style.display = "none";
+      if (added > 0) {
+        showToast(`Confirmed & locked in ${added} CBB Novig ${added === 1 ? "bet" : "bets"} — removed from future Novig slips.`, "ok");
+        renderAll();
+      } else {
+        showToast("All selected bets were already confirmed & locked in.", "");
+      }
+    }
+
+    function openNovigBulkSlip() {
+      _cbbNbmState.excluded = new Set();
+      _cbbNbmState.stakeByUid = new Map();
+      _cbbNbmState.defaultStake = FLAT_STAKE;
+      const el = ensureCbbNovigBulkModal();
+      el.querySelector("#nbm-stake").value = String(FLAT_STAKE);
+      renderCbbNovigBulkModal();
+      el.style.display = "flex";
     }
 
     function getCbbUnconfirmedKalshiSingles(recData = null) {
@@ -1586,8 +1964,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("badge-tracker-cnt").textContent = String(bets.length);
 
       // Novig bulk button
-      const unconfNovig = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.nv && r.nv.outcome_id);
-      const unconfAll = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted);
+      const nvBulk = getCbbUnconfirmedNovigSingles(recData);
+      const unconfAll = nvBulk.all;
       const bulkBtn = document.getElementById("btn-novig-bulk-slip");
       if (bulkBtn) {
         if (totalRecs > 0 && unconfAll.length === 0) {
@@ -1596,7 +1974,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           bulkBtn.style.color = "#a7f3d0";
           bulkBtn.style.borderColor = "rgba(16,185,129,0.45)";
         } else {
-          bulkBtn.innerHTML = `Bet All on Novig (<span id="novig-bulk-cnt" class="num">${unconfNovig.length}</span>) &#8599;`;
+          bulkBtn.innerHTML = `Bet All on Novig (<span id="novig-bulk-cnt" class="num">${nvBulk.matched.length}</span>) &#8599;`;
           bulkBtn.style.background = "rgba(168,85,247,0.22)";
           bulkBtn.style.color = "#e9d5ff";
           bulkBtn.style.borderColor = "rgba(168,85,247,0.55)";
