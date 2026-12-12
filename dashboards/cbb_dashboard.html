@@ -251,6 +251,7 @@
               <a href="/" class="seg-btn" data-active="false" style="text-decoration:none;">NBA</a>
               <a href="/nfl" class="seg-btn" data-active="false" style="text-decoration:none;">NFL</a>
               <a href="/cbb" class="seg-btn" data-active="true" style="text-decoration:none;">CBB</a>
+              <a href="/summary" class="seg-btn" data-active="false" style="text-decoration:none;">Summary</a>
             </nav>
           </div>
           <h1 id="hdr-title" class="hdr-title">CBB Daily Picks</h1>
@@ -940,9 +941,21 @@
       return { liveProb, liveHoldEvPct, bpiEdge, bpiTrap, ticketLine };
     }
 
+    function isCbbGameStarted(g) {
+      if (!g) return false;
+      if (g.line_locked || g.is_started) return true;
+      const st = String(g.state || "pre").trim().toLowerCase();
+      if (st !== "pre") return true;
+      if (g.start_time_utc) {
+        const ms = Date.parse(g.start_time_utc);
+        if (Number.isFinite(ms) && Date.now() >= ms) return true;
+      }
+      return false;
+    }
+
     function _betCurrentSideStatus(bet) {
       const g = (SLATE.games || []).find(x => String(x.game_id) === String(bet.game_id));
-      if (!g || g.state !== "pre") return { pre: false };
+      if (!g || isCbbGameStarted(g)) return { pre: false, started: Boolean(g) };
       const rec = bet.market === "SPREAD" ? g.spread_rec : g.total_rec;
       if (!rec) return { pre: true, pulled: true };
       const nv = bet.market === "SPREAD" ? g.novig_spread : g.novig_total;
@@ -1151,9 +1164,10 @@
         : (isHighConf ? HIGH_CONF_STAKE : FLAT_STAKE);
       const unitMult = isHighConf ? 1.5 : 1.0;
 
+      const isStarted = isCbbGameStarted(g);
       const qualifiesModel = ["STRONG", "PLAY"].includes(rec.tier) && !isBpiTrap;
       const qualifiesVenue = Boolean(activeQuote && activeQuote.evPct >= 3.5 && rec.steam_status !== "STEAMED" && !isBpiTrap);
-      const qualifies = (g.state === "pre") && (qualifiesModel || qualifiesVenue);
+      const qualifies = !isStarted && (qualifiesModel || qualifiesVenue);
 
       const fairLineStr = market === "SPREAD"
         ? `${g.home_abbr} ${fmtSign(g.fair_home_spread, 1)}`
@@ -1188,11 +1202,12 @@
         isHighConf,
         stakeDollars,
         unitMult,
+        isStarted,
         qualifies,
         isConfirmed,
         tracked,
-        isBuyout,
-        buyoutMsg: isBuyout ? buyoutReason(tracked) : "",
+        isBuyout: isStarted ? false : isBuyout,
+        buyoutMsg: (!isStarted && isBuyout) ? buyoutReason(tracked) : "",
         sortTime: g.start_time_utc ? Date.parse(g.start_time_utc) : 9e15,
       };
     }
@@ -1220,7 +1235,7 @@
     }
 
     function computeDailyTeaser() {
-      const games = (SLATE.games || []).filter(g => g.state === "pre" && g.home_spread != null && g.model_margin != null);
+      const games = (SLATE.games || []).filter(g => !isCbbGameStarted(g) && g.home_spread != null && g.model_margin != null);
       const candidates = [];
       for (const g of games) {
         const hs = Number(g.home_spread);
@@ -1367,7 +1382,7 @@
 
     function openNovigBulkSlip() {
       const { spreads, totals } = getRecommendedRows();
-      const unconf = [...spreads, ...totals].filter(r => !r.isConfirmed && !r.isBuyout && r.nv && r.nv.outcome_id);
+      const unconf = [...spreads, ...totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.nv && r.nv.outcome_id);
       if (!unconf.length) {
         showToast("No unconfirmed CBB plays with live Novig outcome IDs right now — opening Novig markets.", "");
         window.open("https://novig.com/markets", "_blank", "noopener");
@@ -1383,7 +1398,7 @@
     function getCbbUnconfirmedKalshiSingles(recData = null) {
       const data = recData || getRecommendedRows();
       const unconfAll = [...(data.spreads || []), ...(data.totals || [])].filter(
-        r => !r.isConfirmed && !r.isBuyout && r.game && r.game.state === "pre"
+        r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.game && !isCbbGameStarted(r.game)
       );
       const matched = [];
       const unmatched = [];
@@ -1532,8 +1547,8 @@
       document.getElementById("badge-tracker-cnt").textContent = String(bets.length);
 
       // Novig bulk button
-      const unconfNovig = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && r.nv && r.nv.outcome_id);
-      const unconfAll = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout);
+      const unconfNovig = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted && r.nv && r.nv.outcome_id);
+      const unconfAll = [...recData.spreads, ...recData.totals].filter(r => !r.isConfirmed && !r.isBuyout && !r.isStarted);
       const bulkBtn = document.getElementById("btn-novig-bulk-slip");
       if (bulkBtn) {
         if (totalRecs > 0 && unconfAll.length === 0) {
@@ -1625,40 +1640,51 @@
           const mktTag = r.market === "TOTAL" ? "OVER/UNDER" : "SPREAD";
           const bpiHtml = r.market === "SPREAD" ? bpiBadgeHtml(r.rec) : "";
           const steamHtml = steamBadgeHtml(r.rec);
-          const buyoutBtn = r.isBuyout
+          const lockedLiveBadge = r.isStarted
+            ? `<span class="badge badge-sky" title="Game started — pre-tipoff line locked &amp; Buy Out disabled">&#128274; ${g.state === "post" ? "FINAL" : "LIVE &middot; LOCKED"}</span>`
+            : "";
+          const buyoutBtn = (!r.isStarted && r.isBuyout)
             ? `<button type="button" class="badge-buyout btn-buyout-action" title="${esc(r.buyoutMsg)} — click to buy out &amp; remove" onclick="event.stopPropagation(); buyOutBet('${esc(r.betId)}')">&#9888; BUY OUT</button>`
             : "";
           const highConfBadge = (!r.isBuyout && r.isHighConf)
             ? `<span class="badge badge-amber" style="background:rgba(245,158,11,0.20);color:#fde68a;border:1px solid rgba(245,158,11,0.5);font-weight:800;">1.5u</span>`
             : "";
-          const rowStyle = r.isBuyout
+          const rowStyle = (!r.isStarted && r.isBuyout)
             ? ""
             : (r.isHighConf ? ` style="border-left: 3px solid #10b981; background: rgba(16, 185, 129, 0.055);"` : "");
-          const evHtml = r.isBuyout
+          const evHtml = (!r.isStarted && r.isBuyout)
             ? `<span class="text-rose fw-bold">EXIT</span><div class="fs-11 text-rose fw-bold">${esc(r.buyoutMsg)}</div>`
-            : `${fmtSign(r.evPct, 1)}%<div class="fs-11 text-muted">${fmtSign(r.edgePts, 1)}-pt edge</div>`;
-          const confirmBtn = r.isBuyout
+            : `${fmtSign(r.evPct, 1)}%<div class="fs-11 text-muted">${r.isStarted ? "Line locked" : `${fmtSign(r.edgePts, 1)}-pt edge`}</div>`;
+          const venueCellHtml = r.isStarted
+            ? `<span class="badge badge-muted" title="Tipoff passed — pre-game line locked">&#128274; Locked</span>`
+            : venueCellBtnHtml(venue, r.nv, r.ka, g.matchup);
+          const liveScoreSub = (r.isStarted && g.away_score != null && g.home_score != null)
+            ? `${g.away_abbr} ${g.away_score}\u2013${g.home_score} ${g.home_abbr} \u00b7 ${g.status_detail || "Live"}`
+            : `${g.status_detail || g.game_date} \u00b7 ${g.conf_tier_label || "D1"}`;
+          const confirmBtn = (!r.isStarted && r.isBuyout)
             ? `<button type="button" class="btn btn-xs btn-danger" onclick="event.stopPropagation(); buyOutBet('${esc(r.betId)}')">Buy Out</button>`
-            : (r.isConfirmed
-              ? `<button type="button" class="btn btn-xs btn-locked" title="Click to remove confirmed bet" onclick="event.stopPropagation(); confirmMarketBet(${g.game_id}, '${r.market}')">&#10003; Confirmed</button>`
-              : `<button type="button" class="btn btn-xs btn-confirm" onclick="event.stopPropagation(); confirmMarketBet(${g.game_id}, '${r.market}')">Confirm Bet</button>`);
+            : (r.isStarted && r.isConfirmed
+              ? `<span class="badge badge-emerald" title="Game started — bet locked in">&#128274; Locked In</span>`
+              : (r.isConfirmed
+                ? `<button type="button" class="btn btn-xs btn-locked" title="Click to remove confirmed bet" onclick="event.stopPropagation(); confirmMarketBet(${g.game_id}, '${r.market}')">&#10003; Confirmed</button>`
+                : `<button type="button" class="btn btn-xs btn-confirm" onclick="event.stopPropagation(); confirmMarketBet(${g.game_id}, '${r.market}')">Confirm Bet</button>`));
           return `
-            <tr class="clickable-row${r.isBuyout ? " row-buyout" : ""}" onclick="jumpToGameCard(${g.game_id})"${rowStyle}>
+            <tr class="clickable-row${(!r.isStarted && r.isBuyout) ? " row-buyout" : ""}" onclick="jumpToGameCard(${g.game_id})"${rowStyle}>
               <td>
-                <div class="fw-bold">${esc(r.label)} ${highConfBadge} ${bpiHtml} ${steamHtml} ${buyoutBtn}</div>
+                <div class="fw-bold">${esc(r.label)} ${lockedLiveBadge} ${highConfBadge} ${bpiHtml} ${steamHtml} ${buyoutBtn}</div>
                 <div class="why-subline">${esc(mktTag)} &middot; ${esc(r.rec.tier_reason || "")}</div>
               </td>
               <td class="fs-12 text-muted">
                 <div class="fw-bold" style="color:var(--fg);">${esc(g.away_short || g.away_abbr)} @ ${esc(g.home_short || g.home_abbr)}</div>
-                <div class="fs-11 text-muted">${esc(g.status_detail || g.game_date)} &middot; ${esc(g.conf_tier_label || "D1")}</div>
+                <div class="fs-11 text-muted">${esc(liveScoreSub)}</div>
               </td>
               <td class="num fw-bold">${fmtOdds(r.odds)}</td>
               <td class="num fs-12 text-sky fw-bold">
                 <div>${esc(r.fairLineStr)}</div>
                 <div class="fs-11 text-muted">${esc(r.fairSubStr)}</div>
               </td>
-              <td class="num fw-extra ${r.isBuyout ? "text-rose" : (r.evPct >= 0 ? "text-emerald" : "text-amber")}">${evHtml}</td>
-              <td>${venueCellBtnHtml(venue, r.nv, r.ka, g.matchup)}</td>
+              <td class="num fw-extra ${(!r.isStarted && r.isBuyout) ? "text-rose" : (r.evPct >= 0 ? "text-emerald" : "text-amber")}">${evHtml}</td>
+              <td>${venueCellHtml}</td>
               <td class="text-right num fw-bold">$${fmtStake(r.stakeDollars)}${r.isHighConf ? `<div class="fs-11 text-amber fw-bold">${r.unitMult.toFixed(1)}u</div>` : ""}</td>
               <td class="text-right">${confirmBtn}</td>
             </tr>`;
@@ -1681,7 +1707,7 @@
       );
 
       // Watch strip (top 4 upcoming games quick-jump)
-      const watchGames = (SLATE.games || []).filter(g => g.state === "pre" && g.home_spread != null).slice(0, 4);
+      const watchGames = (SLATE.games || []).filter(g => !isCbbGameStarted(g) && g.home_spread != null).slice(0, 4);
       const watchHtml = watchGames.map(g =>
         `<button type="button" class="link-btn" onclick="jumpToGameCard(${g.game_id})">${esc(g.matchup)} (${esc(g.home_abbr)} ${fmtSign(g.fair_home_spread, 1)} &middot; O/U ${Number(g.model_total).toFixed(1)})</button>`
       ).join(" &middot; ");
@@ -1818,7 +1844,7 @@
           if ((sp && sp.isConfirmed) || (tot && tot.isConfirmed)) return 4;
           if ((sp && sp.isHighConf && sp.qualifies) || (tot && tot.isHighConf && tot.qualifies)) return 3;
           if ((sp && sp.qualifies) || (tot && tot.qualifies)) return 2;
-          if (g.state === "pre") return 1;
+          if (!isCbbGameStarted(g)) return 1;
           return 0;
         };
         const diff = score(b) - score(a);
@@ -1849,39 +1875,43 @@
       }
 
       grid.innerHTML = filtered.map(g => {
-        const isPre = g.state === "pre";
+        const isPre = !isCbbGameStarted(g);
         const sp = resolveMarketRow(g, "SPREAD");
         const tot = resolveMarketRow(g, "TOTAL");
         const activeRows = [sp, tot].filter(x => x && (x.qualifies || x.isConfirmed));
-        const buyouts = [sp, tot].filter(x => x && x.isBuyout);
+        const buyouts = isPre ? [sp, tot].filter(x => x && x.isBuyout) : [];
         const hasConfirmed = [sp, tot].some(x => x && x.isConfirmed);
         const hasQual = [sp, tot].some(x => x && x.qualifies);
         const hasLean = [sp, tot].some(x => x && x.rec && x.rec.tier === "LEAN");
 
         const recCls = !isPre ? "rec-pass" : (hasQual || hasConfirmed ? "rec-high" : (hasLean ? "rec-med" : "rec-pass"));
-        const badgeCls = !isPre ? "badge-muted" : (hasQual || hasConfirmed ? "badge-emerald" : (hasLean ? "badge-sky" : "badge-amber"));
+        const badgeCls = !isPre ? "badge-sky" : (hasQual || hasConfirmed ? "badge-emerald" : (hasLean ? "badge-sky" : "badge-amber"));
         const tierLbl = !isPre
-          ? (g.state === "post" ? "FINAL" : "LIVE")
+          ? (g.state === "post" ? "FINAL \u00b7 LOCKED" : "LIVE \u00b7 LINE LOCKED")
           : (hasConfirmed ? "CONFIRMED" : (hasQual ? "RECOMMENDED" : (hasLean ? "LEAN" : "PASS")));
 
         // Projected or Final Score
         const projAway = (Number(g.model_total || 145) - Number(g.model_margin || 0)) / 2.0;
         const projHome = (Number(g.model_total || 145) + Number(g.model_margin || 0)) / 2.0;
-        const scoreKicker = g.state === "post" ? "Final Score" : (g.state === "in" ? "Live Score" : "Projected Score");
-        const scoreDisplay = (g.state !== "pre" && g.away_score != null && g.home_score != null)
+        const scoreKicker = g.state === "post" ? "Final Score" : (!isPre ? "Live Score" : "Projected Score");
+        const scoreDisplay = (!isPre && g.away_score != null && g.home_score != null)
           ? `${g.away_abbr} ${g.away_score} \u2013 ${g.home_abbr} ${g.home_score}`
           : `${g.away_abbr} ${projAway.toFixed(1)} \u2013 ${g.home_abbr} ${projHome.toFixed(1)}`;
 
         // 4-Box Hero Grid values
         const mktSpVal = g.home_spread != null ? `${g.home_abbr} ${fmtSign(g.home_spread, 1)}` : "\u2014";
-        const mktSpSub = g.open_home_spread != null ? `Open ${fmtSign(g.open_home_spread, 1)}` : (g.odds_provider || "No line");
+        const mktSpSub = !isPre
+          ? "\ud83d\udd12 Locked pre-tipoff"
+          : (g.open_home_spread != null ? `Open ${fmtSign(g.open_home_spread, 1)}` : (g.odds_provider || "No line"));
         const fairSpVal = g.fair_home_spread != null ? `${g.home_abbr} ${fmtSign(g.fair_home_spread, 1)}` : "\u2014";
         const fairSpSub = g.bpi_fair_home_spread != null
           ? `BPI Fair ${g.home_abbr} ${fmtSign(g.bpi_fair_home_spread, 1)}`
           : (sp ? `${fmtSign(sp.edgePts, 1)}-pt edge` : "Model fair line");
 
         const mktTotVal = g.total != null ? Number(g.total).toFixed(1) : "\u2014";
-        const mktTotSub = g.open_total != null ? `Open ${Number(g.open_total).toFixed(1)}` : "No line";
+        const mktTotSub = !isPre
+          ? "\ud83d\udd12 Locked pre-tipoff"
+          : (g.open_total != null ? `Open ${Number(g.open_total).toFixed(1)}` : "No line");
         const fairTotVal = g.model_total != null ? Number(g.model_total).toFixed(1) : "\u2014";
         const totDiff = (g.model_total != null && g.total != null) ? (Number(g.model_total) - Number(g.total)) : null;
         const totSub = totDiff == null
@@ -1904,21 +1934,21 @@
 
         // Recommendation Banner
         const recHeadline = !isPre
-          ? (g.state === "post" ? "Game final \u2014 pre-game betting closed" : "Game live \u2014 pre-game betting closed")
+          ? (g.state === "post" ? "Game final \u2014 pre-tipoff line locked" : "Game live \u2014 pre-tipoff line locked (no Buy Out)")
           : (activeRows.length
               ? activeRows.map(r => `${r.label} (${fmtSign(r.evPct, 1)}% EV)`).join(" \u00b7 ")
               : (hasLean
                   ? [sp, tot].filter(x => x && x.rec.tier === "LEAN").map(r => `Lean: ${r.label} (${fmtSign(r.evPct, 1)}%)`).join(" \u00b7 ")
                   : "PASS \u2014 No qualifying pre-game edge"));
         const recSub = !isPre
-          ? "Auto-grading confirmed positions from ESPN scoreboard."
+          ? (hasConfirmed ? `Confirmed position locked in (${activeRows.map(r => r.label).join(" \u00b7 ")}) \u2014 auto-grading from ESPN scoreboard.` : "Auto-grading confirmed positions from ESPN scoreboard.")
           : (activeRows.length
               ? activeRows.map(r => r.rec.tier_reason).filter(Boolean).join(" \u00b7 ")
               : ([sp?.rec?.tier_reason, tot?.rec?.tier_reason].filter(Boolean)[0] || "Market line aligned with Ridge efficiency + BPI."));
 
         const primaryNv = (sp && sp.qualifies && sp.nv) || (tot && tot.qualifies && tot.nv) || g.novig_spread || g.novig_total;
         const primaryKa = (sp && sp.qualifies && sp.ka) || (tot && tot.qualifies && tot.ka) || g.kalshi_spread || g.kalshi_total;
-        const venueBtn = isPre ? venueCellBtnHtml(venue, primaryNv, primaryKa, g.matchup) : "";
+        const venueBtn = isPre ? venueCellBtnHtml(venue, primaryNv, primaryKa, g.matchup) : `<span class="badge badge-muted">&#128274; Locked</span>`;
 
         const confirmBtns = isPre
           ? [
@@ -2002,7 +2032,7 @@
                 <div class="fs-12 num" style="margin-top: 3px;"><strong>${esc(g.home_abbr)}:</strong> ${fmtSign(g.home_adj_em, 1)} <span class="text-muted">(O: ${g.home_adj_o} / D: ${g.home_adj_d} / T: ${g.home_adj_t})</span></div>
               </div>
               <div class="subpanel">
-                <div class="fs-11 fw-bold text-muted" style="text-transform: uppercase; margin-bottom: 4px;">Live Exchange Books</div>
+                <div class="fs-11 fw-bold text-muted" style="text-transform: uppercase; margin-bottom: 4px;">${!isPre ? "Locked Pre-Tipoff Exchange Books" : "Live Exchange Books"}</div>
                 <div class="fs-12 num"><strong>Novig:</strong> <span class="text-muted">${esc(nvLine)}</span></div>
                 <div class="fs-12 num" style="margin-top: 3px;"><strong>Kalshi:</strong> <span class="text-muted">${esc(kaLine)}</span></div>
               </div>
@@ -2015,11 +2045,12 @@
       const tb = document.getElementById("slate-tbody");
       if (!tb) return;
       tb.innerHTML = rows.map(g => {
+        const isStarted = isCbbGameStarted(g);
         const sp = g.spread_rec;
         const tot = g.total_rec;
-        const scoreTxt = (g.away_score != null && g.home_score != null && g.state !== "pre") ? `${g.away_score}-${g.home_score} ` : "";
+        const scoreTxt = (g.away_score != null && g.home_score != null && isStarted) ? `${g.away_score}-${g.home_score} ` : "";
         return `<tr class="clickable-row" onclick="setGamesView('cards'); jumpToGameCard(${g.game_id})">
-          <td class="num fs-12">${esc(g.game_date)} <span class="text-muted">${esc(scoreTxt + (g.status_detail || g.state))}</span></td>
+          <td class="num fs-12">${esc(g.game_date)} <span class="text-muted">${esc(scoreTxt + (g.status_detail || g.state))}</span>${isStarted ? ' <span class="badge badge-muted">&#128274;</span>' : ""}</td>
           <td><strong>${esc(g.away_short || g.away_abbr)} @ ${esc(g.home_short || g.home_abbr)}</strong>${g.neutral_site ? ' <span class="badge badge-amber">N</span>' : ""}</td>
           <td class="fs-12 text-muted">${esc(g.conf_tier_label)}</td>
           <td class="num fs-12">${fmtSign(g.away_adj_em, 1)} / ${fmtSign(g.home_adj_em, 1)}</td>
@@ -2030,7 +2061,7 @@
           <td class="num fs-12">${g.total != null ? Number(g.total).toFixed(1) : "\u2014"}${g.open_total != null ? ` <span class="text-muted">(${Number(g.open_total).toFixed(1)})</span>` : ""}</td>
           <td class="num fs-12 text-sky fw-bold">${Number(g.model_total).toFixed(1)}</td>
           <td class="num fs-12 ${tot && tot.ev_110_pct >= 2.5 ? "text-emerald fw-bold" : "text-muted"}">${tot ? esc(tot.label) + " (" + fmtSign(tot.ev_110_pct, 1) + "%)" : "\u2014"}</td>
-          <td>${venueCellBtnHtml(venue, g.novig_spread || g.novig_total, g.kalshi_spread || g.kalshi_total, g.matchup)}</td>
+          <td>${isStarted ? '<span class="badge badge-muted">&#128274; Locked</span>' : venueCellBtnHtml(venue, g.novig_spread || g.novig_total, g.kalshi_spread || g.kalshi_total, g.matchup)}</td>
         </tr>`;
       }).join("");
     }
@@ -2180,6 +2211,7 @@
 
       tb.innerHTML = filtered.map(b => {
         const g = (SLATE.games || []).find(x => String(x.game_id) === String(b.game_id));
+        const gStarted = Boolean(g && isCbbGameStarted(g));
         const curLine = g
           ? (b.market === "SPREAD"
               ? (b.side === "HOME" ? g.home_spread : (g.home_spread != null ? -g.home_spread : null))
@@ -2192,7 +2224,7 @@
             : (b.side === "OVER" ? (Number(curLine) - Number(b.entry_line)) : (Number(b.entry_line) - Number(curLine)));
           clvHtml = `<span class="${clv >= 0 ? "text-emerald" : "text-rose"} fw-bold">${fmtSign(clv, 1)} pts</span>`;
         }
-        const bo = isBetBuyoutAlert(b);
+        const bo = !gStarted && isBetBuyoutAlert(b);
         const resUp = String(b.result || "PENDING").toUpperCase();
         const stake = Number(b.stake_dollars || (b.market === "TEASER" ? TEASER_STAKE : FLAT_STAKE));
         const pnl = calcBetPnl(b);
@@ -2200,22 +2232,31 @@
           ? '<span class="text-muted">\u2014</span>'
           : `<span class="fw-bold ${pnl > 0 ? "text-emerald" : pnl < 0 ? "text-rose" : "text-muted"}">${fmtDollars(pnl, true)}</span>`;
         const resCls = resUp === "WIN" ? "badge-emerald" : resUp === "LOSS" ? "badge-rose" : resUp === "PUSH" ? "badge-amber" : "badge-sky";
+        const scoreTag = (gStarted && resUp === "PENDING" && g && g.away_score != null && g.home_score != null)
+          ? ` (${g.away_score}\u2013${g.home_score})`
+          : "";
+        const statusBadge = (resUp === "PENDING" && gStarted)
+          ? `<span class="badge badge-sky" title="Game started — pre-tipoff line locked">&#128274; LIVE${esc(scoreTag)}</span>`
+          : `<span class="badge ${resCls}">${esc(resUp)}</span>`;
+        const curLineHtml = curLine != null
+          ? `${esc(curLine)}${gStarted ? ' <span class="fs-11 text-muted" title="Locked pre-tipoff">&#128274;</span>' : ""}`
+          : "\u2014";
         return `<tr class="${bo ? "row-buyout" : ""}">
           <td class="num fs-12">${esc(b.game_date)}</td>
           <td>
             <div class="fw-bold">${esc(b.label)} <span class="badge badge-muted">${esc(b.market)}</span></div>
-            <div class="fs-11 text-muted">${esc(b.matchup)}</div>
+            <div class="fs-11 text-muted">${esc(b.matchup)}${gStarted && g && g.status_detail ? ` &middot; ${esc(g.status_detail)}` : ""}</div>
           </td>
           <td class="fs-12">${esc(b.venue || "Novig")}</td>
           <td class="num fs-12">${b.entry_line != null ? esc(b.entry_line) : "\u2014"} (${fmtOdds(b.entry_odds)})</td>
-          <td class="num fs-12">${curLine != null ? esc(curLine) : "\u2014"}</td>
+          <td class="num fs-12">${curLineHtml}</td>
           <td class="num fs-12">${clvHtml}</td>
           <td class="text-right num fw-bold">$${fmtStake(stake)}</td>
           <td class="text-right num">${pnlHtml}</td>
           <td class="text-right">
             ${bo
               ? `<button type="button" class="badge-buyout btn-buyout-action" title="${esc(buyoutReason(b))}" onclick="buyOutBet('${esc(b.bet_id)}')">&#9888; Buy Out</button>`
-              : `<span class="badge ${resCls}">${esc(resUp)}</span> <button type="button" class="btn btn-xs btn-danger" onclick="buyOutBet('${esc(b.bet_id)}')">Remove</button>`}
+              : `${statusBadge} <button type="button" class="btn btn-xs btn-danger" onclick="buyOutBet('${esc(b.bet_id)}')">Remove</button>`}
           </td>
         </tr>`;
       }).join("");
