@@ -1,0 +1,63 @@
+name: CBB Daily Auto Refresh
+
+on:
+  schedule:
+    # Daily morning slate build (8:30 AM EST / 9:30 AM EDT) after overnight box scores update
+    - cron: "30 13 * * *"
+    # Late-morning pre-noon refresh (11:15 AM EST / 12:15 PM EDT) for weekend early tips & late lines
+    - cron: "15 16 * * *"
+    # Late-afternoon refresh (4:30 PM EST / 5:30 PM EDT) ahead of weekday evening slates
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Optional explicit target date YYYY-MM-DD (leave blank for today ET)"
+        required: false
+        default: ""
+
+concurrency:
+  group: cbb-auto-refresh
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout cbb-betting-model
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Set up Node 22 (for JS syntax check)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Restore SportsDataverse & ESPN odds cache
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: cbb-raw-v1-${{ github.run_id }}
+          restore-keys: |
+            cbb-raw-v1-
+
+      - name: Install cbb-betting-model package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Build today's Men's CBB dashboard & publish to Railway
+        env:
+          CBB_PUBLISH_URL: ${{ secrets.CBB_PUBLISH_URL }}
+          CBB_PUBLISH_TOKEN: ${{ secrets.CBB_PUBLISH_TOKEN }}
+        run: |
+          ARGS=""
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS="--date ${{ inputs.date }}"
+          fi
+          python scripts/auto_build_and_publish_cbb.py $ARGS

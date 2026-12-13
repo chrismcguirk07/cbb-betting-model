@@ -8,6 +8,7 @@ build/
 .env
 uv.lock
 data/raw/*.parquet
+!data/raw/espn_mbb_odds_*.parquet
 data/processed/*.parquet
 data/artifacts/*.joblib
 !data/artifacts/backtest_summary.json
