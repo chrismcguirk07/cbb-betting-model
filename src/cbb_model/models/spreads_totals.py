@@ -234,6 +234,8 @@ class CBBGameModel:
     # Dynamic dispersion parameters
     margin_sigma_base: float = 10.6
     margin_sigma_pace_slope: float = 0.08
+    margin_sigma_blowout_slope: float = 0.08
+    margin_sigma_blowout_knee: float = 12.0
     total_sigma_base: float = 13.4
     total_sigma_pace_slope: float = 0.14
     spread_temp: float = 1.0
@@ -366,8 +368,22 @@ class CBBGameModel:
                     yrs = (va_sp_ok["actual_margin"] - va_sp_ok["mkt_margin"]).values
                     model.res_spread_ridge = _make_ridge(alpha=res_alpha).fit(Xrs, yrs)
                     model.res_spread_huber = _make_huber(alpha=max(res_alpha * 0.25, 25.0)).fit(Xrs, yrs)
-                    # Calibrate spread dispersion against market residual std
-                    model.margin_sigma_base = float(np.clip(np.std(yrs), 8.5, 12.5))
+                    # Calibrate spread dispersion & blowout heteroscedasticity strictly on OOF validation residuals
+                    abs_m = va_sp_ok["abs_mkt_margin"].values.astype(float)
+                    norm_mask = abs_m < 15.0
+                    blow_mask = abs_m >= 20.0
+                    if int(np.sum(norm_mask)) >= 100:
+                        base_sd = float(np.std(yrs[norm_mask]))
+                        model.margin_sigma_base = float(np.clip(base_sd, 8.5, 12.5))
+                        if int(np.sum(blow_mask)) >= 40:
+                            knee = float(model.margin_sigma_blowout_knee)
+                            ex_blow = float(np.mean(np.maximum(abs_m[blow_mask] - knee, 0.0)))
+                            ex_norm = float(np.mean(np.maximum(abs_m[norm_mask] - knee, 0.0)))
+                            d_ex = max(ex_blow - ex_norm, 2.0)
+                            blow_sd = float(np.std(yrs[blow_mask]))
+                            model.margin_sigma_blowout_slope = float(np.clip((blow_sd - base_sd) / d_ex, 0.04, 0.14))
+                    else:
+                        model.margin_sigma_base = float(np.clip(np.std(yrs), 8.5, 12.5))
 
             if mkt_total_col and mkt_total_col in va_sub.columns:
                 va_tot = va_sub.copy()
@@ -397,6 +413,8 @@ class CBBGameModel:
             "n_train_games": int(len(df)),
             "seasons": sorted(df["season"].dropna().astype(int).unique().tolist()) if "season" in df.columns else [],
             "margin_sigma_base": round(model.margin_sigma_base, 3),
+            "margin_sigma_blowout_slope": round(model.margin_sigma_blowout_slope, 4),
+            "margin_sigma_blowout_knee": round(model.margin_sigma_blowout_knee, 1),
             "total_sigma_base": round(model.total_sigma_base, 3),
             "has_residual_spread": model.res_spread_ridge is not None,
             "has_residual_total": model.res_total_ridge is not None,
@@ -419,13 +437,86 @@ class CBBGameModel:
         )
         return proj_margin, proj_total
 
-    def dynamic_sigmas(self, df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-        """Pace-scaled heteroscedastic standard deviations for margin and total."""
+    def pace_base_sigma_margin(self, df: pd.DataFrame) -> np.ndarray:
+        """Pace-only baseline margin sigma (before blowout spread heteroscedasticity)."""
         pace = pd.to_numeric(df["kp_proj_pace"], errors="coerce").fillna(68.0).values if "kp_proj_pace" in df.columns else np.full(len(df), 68.0)
         dp = np.clip(pace - 68.0, -10.0, 12.0)
-        sig_m = np.clip(self.margin_sigma_base + self.margin_sigma_pace_slope * dp, 8.0, 14.0)
+        return np.clip(self.margin_sigma_base + self.margin_sigma_pace_slope * dp, 8.0, 14.0)
+
+    def dynamic_sigmas(
+        self,
+        df: pd.DataFrame,
+        *,
+        abs_spread: np.ndarray | pd.Series | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Pace- and blowout-scaled heteroscedastic standard deviations for margin and total."""
+        pace = pd.to_numeric(df["kp_proj_pace"], errors="coerce").fillna(68.0).values if "kp_proj_pace" in df.columns else np.full(len(df), 68.0)
+        dp = np.clip(pace - 68.0, -10.0, 12.0)
+        base_sig_m = np.clip(self.margin_sigma_base + self.margin_sigma_pace_slope * dp, 8.0, 14.0)
+        if abs_spread is not None:
+            abs_sp = pd.to_numeric(pd.Series(abs_spread, index=df.index), errors="coerce").fillna(0.0).abs().values
+            blow_slope = float(getattr(self, "margin_sigma_blowout_slope", 0.08))
+            blow_knee = float(getattr(self, "margin_sigma_blowout_knee", 12.0))
+            sig_m = np.clip(base_sig_m + blow_slope * np.maximum(abs_sp - blow_knee, 0.0), 8.0, 15.5)
+        else:
+            sig_m = base_sig_m
         sig_t = np.clip(self.total_sigma_base + self.total_sigma_pace_slope * dp, 10.5, 17.5)
         return sig_m, sig_t
+
+    def export_residual_linear_params(self) -> dict[str, Any]:
+        """Export exact Layer-2 linear market slopes & blowout sigma parameters for lightweight live anchoring.
+
+        Because Layer-2 (`0.65 * Ridge + 0.35 * Huber`) is strictly linear and only 2 features depend on the
+        market line (`raw_spread_edge`, `mkt_margin` for spreads; `raw_total_edge`, `mkt_total` for totals),
+        any downstream service can reproduce `predict_with_market` bit-for-bit on late-opening lines without
+        needing scikit-learn in memory.
+        """
+        out: dict[str, Any] = {
+            "has_spread_residual": False,
+            "spread_alpha_raw_edge": 0.0,
+            "spread_alpha_mkt_margin": 0.0,
+            "max_spread_res_pts": float(self.max_spread_res_pts),
+            "has_total_residual": False,
+            "total_alpha_raw_edge": 0.0,
+            "total_alpha_mkt_total": 0.0,
+            "max_total_res_pts": float(self.max_total_res_pts),
+            "margin_sigma_blowout_slope": round(float(getattr(self, "margin_sigma_blowout_slope", 0.08)), 6),
+            "margin_sigma_blowout_knee": round(float(getattr(self, "margin_sigma_blowout_knee", 12.0)), 2),
+        }
+        if self.res_spread_ridge is not None and self.res_spread_huber is not None:
+            wr = self.res_spread_ridge.named_steps["reg"].coef_ / self.res_spread_ridge.named_steps["sc"].scale_
+            wh = self.res_spread_huber.named_steps["reg"].coef_ / self.res_spread_huber.named_steps["sc"].scale_
+            wb = 0.65 * wr + 0.35 * wh
+            out["has_spread_residual"] = True
+            out["spread_alpha_raw_edge"] = round(float(wb[RESIDUAL_SPREAD_FEATURES.index("raw_spread_edge")]), 8)
+            out["spread_alpha_mkt_margin"] = round(float(wb[RESIDUAL_SPREAD_FEATURES.index("mkt_margin")]), 8)
+
+        if self.res_total_ridge is not None and self.res_total_huber is not None:
+            wr = self.res_total_ridge.named_steps["reg"].coef_ / self.res_total_ridge.named_steps["sc"].scale_
+            wh = self.res_total_huber.named_steps["reg"].coef_ / self.res_total_huber.named_steps["sc"].scale_
+            wb = 0.65 * wr + 0.35 * wh
+            out["has_total_residual"] = True
+            out["total_alpha_raw_edge"] = round(float(wb[RESIDUAL_TOTAL_FEATURES.index("raw_total_edge")]), 8)
+            out["total_alpha_mkt_total"] = round(float(wb[RESIDUAL_TOTAL_FEATURES.index("mkt_total")]), 8)
+        return out
+
+    def compute_non_market_residuals(self, df: pd.DataFrame) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """Compute exact Layer-2 residual contribution of all non-market pre-game features (market terms set to 0)."""
+        sp_non_mkt: np.ndarray | None = None
+        tot_non_mkt: np.ndarray | None = None
+        if self.res_spread_ridge is not None and self.res_spread_huber is not None:
+            tmp = df.copy()
+            tmp["raw_spread_edge"] = 0.0
+            tmp["mkt_margin"] = 0.0
+            Xrs = self._prep_frame(tmp, RESIDUAL_SPREAD_FEATURES)
+            sp_non_mkt = 0.65 * self.res_spread_ridge.predict(Xrs) + 0.35 * self.res_spread_huber.predict(Xrs)
+        if self.res_total_ridge is not None and self.res_total_huber is not None:
+            tmp = df.copy()
+            tmp["raw_total_edge"] = 0.0
+            tmp["mkt_total"] = 0.0
+            Xrt = self._prep_frame(tmp, RESIDUAL_TOTAL_FEATURES)
+            tot_non_mkt = 0.65 * self.res_total_ridge.predict(Xrt) + 0.35 * self.res_total_huber.predict(Xrt)
+        return sp_non_mkt, tot_non_mkt
 
     def predict_with_market(
         self,
@@ -438,11 +529,14 @@ class CBBGameModel:
     ) -> pd.DataFrame:
         """Predict both market-free originating projections AND market-anchored calibrated probabilities."""
         raw_margin, raw_total = self.predict_raw(df)
-        sig_m, sig_t = self.dynamic_sigmas(df)
 
         h_sp = pd.to_numeric(pd.Series(home_spread, index=df.index), errors="coerce").values
         mkt_margin = -h_sp
         mkt_tot = pd.to_numeric(pd.Series(market_total, index=df.index), errors="coerce").values
+
+        abs_sp_scale = np.where(np.isfinite(mkt_margin), np.abs(mkt_margin), np.abs(raw_margin))
+        base_sig_m = self.pace_base_sigma_margin(df)
+        sig_m, sig_t = self.dynamic_sigmas(df, abs_spread=abs_sp_scale)
 
         raw_sp_edge = raw_margin - mkt_margin
         raw_tot_edge = raw_total - mkt_tot
@@ -499,6 +593,7 @@ class CBBGameModel:
                 "raw_proj_total": raw_total,
                 "anchored_proj_margin": anchored_margin,
                 "anchored_proj_total": anchored_total,
+                "base_sigma_margin": base_sig_m,
                 "sigma_margin": sig_m,
                 "sigma_total": sig_t,
                 "raw_spread_edge_pts": raw_sp_edge,

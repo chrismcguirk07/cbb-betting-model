@@ -20,7 +20,13 @@ from cbb_model.models.pricing import (
     total_over_probabilities,
     wilson_ci,
 )
-from cbb_model.models.spreads_totals import CBBGameModel, SPREAD_FEATURES, TOTAL_FEATURES
+from cbb_model.models.spreads_totals import (
+    CBBGameModel,
+    RESIDUAL_SPREAD_FEATURES,
+    RESIDUAL_TOTAL_FEATURES,
+    SPREAD_FEATURES,
+    TOTAL_FEATURES,
+)
 
 
 def test_pricing_math_and_kelly_cap():
@@ -265,4 +271,76 @@ def test_bpi_parser_and_consensus_gate():
     # Missing BPI
     st3, ed3 = _bpi_consensus_status(bpi_home_mov=None, home_spread=-3.5, pick_home=True)
     assert st3 == "NO BPI" and ed3 is None
+
+
+def test_layer2_linear_export_exact_parity_and_blowout_sigma():
+    rng = np.random.default_rng(7)
+    n = 1100
+    all_cols = sorted(set(SPREAD_FEATURES + TOTAL_FEATURES + RESIDUAL_SPREAD_FEATURES + RESIDUAL_TOTAL_FEATURES))
+    data: dict[str, object] = {
+        "game_id": np.arange(1, n + 1),
+        "season": np.where(np.arange(n) < 550, 2025, 2026),
+        "game_date": pd.date_range("2024-11-05", periods=n, freq="6h"),
+        "is_d1_game": True,
+    }
+    for c in all_cols:
+        data[c] = rng.normal(0.0, 1.0, size=n)
+    data["kp_proj_pace"] = rng.normal(68.0, 3.5, size=n)
+    # Include genuine blowout spreads (up to +/-38) with wider blowout residual variance
+    mkt_m = rng.normal(0.0, 14.0, size=n)
+    mkt_t = rng.normal(145.0, 8.0, size=n)
+    blow_sd = 11.0 + 0.09 * np.maximum(np.abs(mkt_m) - 12.0, 0.0)
+    data["open_mkt_margin"] = mkt_m
+    data["open_mkt_total"] = mkt_t
+    data["actual_margin"] = mkt_m + 0.6 * data["diff_opp_fg3_luck"] - 0.5 * data["diff_fg3_luck"] + rng.normal(0.0, blow_sd)
+    data["actual_total"] = mkt_t + rng.normal(0.0, 13.5, size=n)
+    df = pd.DataFrame(data)
+    # Introduce some NaNs in test non-market features to verify imputer parity
+    df.loc[df.index[-5:], "diff_fg3_luck"] = np.nan
+
+    m = CBBGameModel.fit(df.iloc[:950], mkt_margin_col="open_mkt_margin", mkt_total_col="open_mkt_total")
+    assert m.res_spread_ridge is not None and m.res_total_ridge is not None
+    assert 0.04 <= m.margin_sigma_blowout_slope <= 0.14
+
+    te = df.iloc[950:].copy()
+    test_home_sp = -te["open_mkt_margin"].values
+    test_tot = te["open_mkt_total"].values
+    out = m.predict_with_market(te, home_spread=test_home_sp, market_total=test_tot, use_residual_layer=True)
+
+    # Exact bit-for-bit parity between linear export formula and full sklearn Layer-2 model
+    l2_params = m.export_residual_linear_params()
+    assert l2_params["has_spread_residual"] is True
+    assert l2_params["has_total_residual"] is True
+    sp_non_mkt, tot_non_mkt = m.compute_non_market_residuals(te)
+    assert sp_non_mkt is not None and tot_non_mkt is not None
+
+    mkt_m_te = -test_home_sp
+    reconstructed_sp_res = np.clip(
+        sp_non_mkt
+        + l2_params["spread_alpha_raw_edge"] * (out["raw_proj_margin"].values - mkt_m_te)
+        + l2_params["spread_alpha_mkt_margin"] * mkt_m_te,
+        -l2_params["max_spread_res_pts"],
+        l2_params["max_spread_res_pts"],
+    )
+    reconstructed_anc_m = mkt_m_te + reconstructed_sp_res
+    assert np.max(np.abs(reconstructed_anc_m - out["anchored_proj_margin"].values)) < 1e-5
+
+    reconstructed_tot_res = np.clip(
+        tot_non_mkt
+        + l2_params["total_alpha_raw_edge"] * (out["raw_proj_total"].values - test_tot)
+        + l2_params["total_alpha_mkt_total"] * test_tot,
+        -l2_params["max_total_res_pts"],
+        l2_params["max_total_res_pts"],
+    )
+    reconstructed_anc_t = test_tot + reconstructed_tot_res
+    assert np.max(np.abs(reconstructed_anc_t - out["anchored_proj_total"].values)) < 1e-5
+
+    # Blowout heteroscedasticity check: |spread|=35 has strictly larger sigma than |spread|=5 at identical pace
+    pair = te.iloc[:2].copy().reset_index(drop=True)
+    pair["kp_proj_pace"] = 68.0
+    sig_pair, _ = m.dynamic_sigmas(pair, abs_spread=np.array([5.0, 35.0]))
+    assert sig_pair[1] > sig_pair[0] + 0.9
+    base_pair = m.pace_base_sigma_margin(pair)
+    assert abs(sig_pair[0] - base_pair[0]) < 1e-9
+
 

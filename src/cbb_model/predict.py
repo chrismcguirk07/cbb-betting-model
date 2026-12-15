@@ -186,6 +186,8 @@ def build_live_cbb_slate(
         market_total=tot_ser,
         use_residual_layer=True,
     )
+    l2_params = model.export_residual_linear_params()
+    l2_sp_non_mkt, l2_tot_non_mkt = model.compute_non_market_residuals(feat_df)
 
     # Center displayed AdjO / AdjD / AdjEM cleanly on D1 teams only (KenPom/Torvik scale: D1 avg AdjEM = 0.0)
     d1_o_shift = 0.0
@@ -382,8 +384,11 @@ def build_live_cbb_slate(
                 "fair_home_spread": round(-anc_m, 1),
                 "raw_model_total": round(raw_t, 2),
                 "model_total": round(anc_t, 2),
+                "base_sigma_margin": round(float(pr["base_sigma_margin"]), 3),
                 "sigma_margin": round(sig_m, 2),
                 "sigma_total": round(sig_t, 2),
+                "l2_spread_non_mkt_res": round(float(l2_sp_non_mkt[i]), 6) if l2_sp_non_mkt is not None else None,
+                "l2_total_non_mkt_res": round(float(l2_tot_non_mkt[i]), 6) if l2_tot_non_mkt is not None else None,
                 "home_d1_gp": int(fr["home_d1_gp"]),
                 "away_d1_gp": int(fr["away_d1_gp"]),
                 "h_rest_days": int(fr["h_rest_days"]),
@@ -459,13 +464,14 @@ def build_live_cbb_slate(
         "slate_date": target_date,
         "dates_covered": dates_covered,
         "season": CURRENT_SEASON,
-        "model_version": "CBB V1.1 — Point-in-Time Ridge AdjEM/Tempo + Four Factors + Shooting Luck + ESPN BPI Consensus Gate + Kalshi/Novig",
+        "model_version": "CBB V1.2 — Point-in-Time Ridge AdjEM/Tempo + Four Factors + Shooting Luck + Blowout Sigma + Exact Layer-2 Live Anchoring + ESPN BPI",
         "rating_as_of": bundle.rating_state.as_of_date if bundle.rating_state else target_date,
         "n_games": len(scored_games),
         "n_pregame": len(pregame),
         "n_bpi_matched": len(bpi_map),
         "n_kalshi_matched": len(k_matched),
         "n_novig_matched": len(nv_matched),
+        "l2_residual_params": l2_params,
         "games": scored_games,
         "top_spread_game_ids": [g["game_id"] for g in top_spreads[:20]],
         "top_total_game_ids": [g["game_id"] for g in top_totals[:20]],
