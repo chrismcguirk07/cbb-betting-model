@@ -132,13 +132,13 @@ def train_production_model(
 def build_live_cbb_slate(
     *,
     date_str: str | None = None,
-    include_tomorrow: bool = True,
+    include_tomorrow: bool = False,
     refresh_current: bool = False,
     model: CBBGameModel | None = None,
     bundle: CBBFeatureBundle | None = None,
     backtest_summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Score today's (and optionally tomorrow's) NCAA Men's D1 slate with Kalshi + Novig + DraftKings + ESPN BPI."""
+    """Score today's (day-of by default) NCAA Men's D1 slate with Kalshi + Novig + DraftKings + ESPN BPI."""
     now_et = datetime.now(ET_TZ)
     target_date = date_str or now_et.strftime("%Y-%m-%d")
 

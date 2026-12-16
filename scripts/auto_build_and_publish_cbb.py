@@ -122,7 +122,7 @@ def main() -> int:
     load_schedules(DEFAULT_SEASONS, refresh_current=False)
     load_team_boxscores(DEFAULT_SEASONS, refresh_current=False)
 
-    payload = build_live_cbb_slate(date_str=target_date, refresh_current=refresh_cur)
+    payload = build_live_cbb_slate(date_str=target_date, include_tomorrow=False, refresh_current=refresh_cur)
     out_path = Path(build_cbb_dashboard_html(payload, out_path=args.out))
     _verify_html(out_path)
     build_s = time.monotonic() - t0
