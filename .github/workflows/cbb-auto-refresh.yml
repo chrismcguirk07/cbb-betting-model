@@ -2,12 +2,14 @@ name: CBB Daily Auto Refresh
 
 on:
   schedule:
-    # Daily morning slate build (8:30 AM EST / 9:30 AM EDT) after overnight box scores update
-    - cron: "30 13 * * *"
-    # Late-morning pre-noon refresh (11:15 AM EST / 12:15 PM EDT) for weekend early tips & late lines
-    - cron: "15 16 * * *"
-    # Late-afternoon refresh (4:30 PM EST / 5:30 PM EDT) ahead of weekday evening slates
-    - cron: "30 21 * * *"
+    # Off-peak minutes avoid GitHub Actions :00/:30 queue congestion:
+    # 4:17 AM PT (12:17 UTC) early slate + 5:43 AM PT (13:43 UTC) morning retry before 7 AM PT fallback
+    - cron: "17 12 * * *"
+    - cron: "43 13 * * *"
+    # Late-morning pre-noon refresh (8:19 AM PT / 11:19 AM EST) for early tips & late lines
+    - cron: "19 16 * * *"
+    # Late-afternoon refresh (1:23 PM PT / 4:23 PM EST) ahead of weekday evening slates
+    - cron: "23 21 * * *"
   workflow_dispatch:
     inputs:
       date:
