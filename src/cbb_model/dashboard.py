@@ -8,7 +8,7 @@ Follows the exact NBA (`/`) and NFL (`/nfl`) Spreads & Over/Unders dashboard con
   - 12-column `.top-split` (`7fr 5fr`):
     - Left (`7fr`): Dedicated 8-column `Recommended Spreads` table (`#highConfSpreadsBody`) +
       Dedicated 8-column `Recommended Over / Unders` table (`#highConfTotalsBody`)
-    - Right (`5fr`): `Recommended 3-Team 5-Pt Teaser` (`#teaserLegsList`, Student-t df=10 probabilities)
+    - Right (`5fr`): `Recommended 3-Team 5-Pt Teaser` (`#teaserLegsList`, Student-t df=14/12 probabilities)
   - Below top split: `Today's Games` 2-column `.hero-grid-4` matchup cards (`#gamesGrid`) + 1-click compact Table view
 - Tab 2 (`Results & Trending`): KPI strip, manual bet form, CSV export, and Bet Ledger with live CLV & Buy Out removal
 - Tab 3 (`Backtest Audit`): Full 4-season walk-forward & ESPN BPI Consensus Gate verification tables
@@ -727,21 +727,31 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       window._toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
     }
 
-    // Exact closed-form Student-t (df=14) CDF — matches pricing.py & cbb_live.py to machine precision
-    function studentT14Cdf(tVal) {
-      const x = Number(tVal) / Math.sqrt(14.0);
+    // Exact closed-form Student-t CDF for any even df >= 4 — matches pricing.py & cbb_live.py to machine precision
+    function studentTEvenCdf(tVal, df) {
+      let v = Math.max(4, Math.floor(Number(df || 14)));
+      if (v % 2 !== 0) v += 1;
+      const m = v / 2;
+      const x = Number(tVal) / Math.sqrt(v);
       const u = 1.0 / (x * x + 1.0);
-      const poly = (
-        1.0
-        + 0.5 * u
-        + (3.0 / 8.0) * (u ** 2)
-        + (5.0 / 16.0) * (u ** 3)
-        + (35.0 / 128.0) * (u ** 4)
-        + (63.0 / 256.0) * (u ** 5)
-        + (231.0 / 1024.0) * (u ** 6)
-      );
+      let poly = 1.0;
+      let coeff = 1.0;
+      let uPow = 1.0;
+      for (let k = 1; k < m; k++) {
+        coeff *= (2.0 * k - 1.0) / (2.0 * k);
+        uPow *= u;
+        poly += coeff * uPow;
+      }
       const val = 0.5 + 0.5 * (x * Math.sqrt(u)) * poly;
       return Math.max(1e-6, Math.min(1.0 - 1e-6, val));
+    }
+
+    function studentT14Cdf(tVal) {
+      return studentTEvenCdf(tVal, 14);
+    }
+
+    function studentT12Cdf(tVal) {
+      return studentTEvenCdf(tVal, 12);
     }
 
     function marginCoverProbs(projMargin, homeSpread, sigma) {
@@ -757,6 +767,21 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
       const pH = 1.0 - studentT14Cdf((thresh - projMargin) / scale);
       return { pHome: pH, pAway: 1.0 - pH };
+    }
+
+    function totalOverProbs(projTotal, totalLine, sigma) {
+      const sig = Math.max(Number(sigma || 13.4), 4.0);
+      const scale = sig * Math.sqrt(10.0 / 12.0);
+      const line = Number(totalLine);
+      const isInt = Math.abs(line - Math.round(line)) < 1e-6;
+      if (isInt) {
+        const pOv = 1.0 - studentT12Cdf((line + 0.5 - projTotal) / scale);
+        const pUn = studentT12Cdf((line - 0.5 - projTotal) / scale);
+        const denom = Math.max(1e-6, pOv + pUn);
+        return { pOver: pOv / denom, pUnder: pUn / denom };
+      }
+      const pOv = 1.0 - studentT12Cdf((line - projTotal) / scale);
+      return { pOver: pOv, pUnder: 1.0 - pOv };
     }
 
     function probToAmerican(prob) {
@@ -957,11 +982,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           bpiTrap = bpiEdge <= -2.5;
         }
       } else if (bet.market === "TOTAL" && ticketLine != null && g.model_total != null) {
-        const sig = Math.max(Number(g.sigma_total || 15.0), 4.0);
-        const scale = sig * Math.sqrt(8.0 / 10.0);
-        const z = (ticketLine - Number(g.model_total)) / scale;
-        const pUnder = studentT10Cdf(z);
-        liveProb = bet.side === "OVER" ? (1.0 - pUnder) : pUnder;
+        const probs = totalOverProbs(Number(g.model_total), ticketLine, Number(g.sigma_total || 13.4));
+        liveProb = bet.side === "OVER" ? probs.pOver : probs.pUnder;
       }
       let liveHoldEvPct = null;
       if (liveProb != null && bet.entry_odds != null && !isNaN(Number(bet.entry_odds)) && Number(bet.entry_odds) !== 0) {
