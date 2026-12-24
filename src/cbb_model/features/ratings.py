@@ -60,6 +60,7 @@ def _solve_off_def_ridge(
     prior_mu: float,
     prior_hca: float,
     alpha: float = 14.0,
+    d1_team_mask: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, float, float]:
     """Solve time-decayed Ridge regression for offensive & defensive ratings with non-zero priors.
 
@@ -130,9 +131,10 @@ def _solve_off_def_ridge(
     mu = float(prior_mu + sol[2 * n_teams])
     hca = float(np.clip(prior_hca + sol[2 * n_teams + 1], 1.5, 7.5))
 
-    # Re-center O and D means cleanly onto mu so O - D stays invariant and interpretable
-    mean_o = float(np.mean(adj_o))
-    mean_d = float(np.mean(adj_d))
+    # Re-center O and D means strictly on D1 teams so non-D1 -14.0 priors never drift D1 AdjEM upward
+    center_mask = d1_team_mask if (d1_team_mask is not None and np.any(d1_team_mask)) else np.ones(n_teams, dtype=bool)
+    mean_o = float(np.mean(adj_o[center_mask]))
+    mean_d = float(np.mean(adj_d[center_mask]))
     adj_o = adj_o - mean_o
     adj_d = adj_d - mean_d
     mu = mu + mean_o - mean_d
@@ -149,6 +151,7 @@ def _solve_tempo_ridge(
     prior_t: np.ndarray,
     prior_mu_t: float,
     alpha: float = 10.0,
+    d1_team_mask: np.ndarray | None = None,
 ) -> tuple[np.ndarray, float]:
     """Solve time-decayed Ridge regression for opponent-adjusted 40-min tempo."""
     n_games = len(home_idx)
@@ -179,7 +182,8 @@ def _solve_tempo_ridge(
 
     adj_t = prior_t + sol[:n_teams]
     mu_t = float(prior_mu_t + sol[n_teams])
-    mean_t = float(np.mean(adj_t))
+    center_mask = d1_team_mask if (d1_team_mask is not None and np.any(d1_team_mask)) else np.ones(n_teams, dtype=bool)
+    mean_t = float(np.mean(adj_t[center_mask]))
     adj_t = adj_t - mean_t
     mu_t = mu_t + 2.0 * mean_t
     return adj_t, mu_t
@@ -308,6 +312,10 @@ def compute_walkforward_opponent_adjusted_ratings(
             & (y_pace_all >= 45.0)
             & (y_pace_all <= 98.0)
         )
+        d1_team_mask = np.zeros(n_teams, dtype=bool)
+        if np.any(valid_fit):
+            d1_team_mask[h_idx_all[valid_fit]] = True
+            d1_team_mask[a_idx_all[valid_fit]] = True
 
         # Current rating state (starts at pure prior before Day 1)
         cur_o = prior_o.copy()
@@ -342,10 +350,12 @@ def compute_walkforward_opponent_adjusted_ratings(
                 cur_o, cur_d, cur_mu_eff, cur_hca = _solve_off_def_ridge(
                     hi, ai, hc, y_ho_all[hist_mask], y_ao_all[hist_mask], w,
                     n_teams, prior_o, prior_d, prev_mu_eff, prev_hca, alpha=eff_alpha,
+                    d1_team_mask=d1_team_mask,
                 )
                 cur_t, cur_mu_t = _solve_tempo_ridge(
                     hi, ai, y_pace_all[hist_mask], w,
                     n_teams, prior_t, prev_mu_tempo, alpha=tempo_alpha,
+                    d1_team_mask=d1_team_mask,
                 )
                 efg_ok = hist_mask & np.isfinite(y_hefg_all) & np.isfinite(y_aefg_all)
                 if np.sum(efg_ok) >= 10:
@@ -354,6 +364,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                         h_idx_all[efg_ok], a_idx_all[efg_ok], is_hc_all[efg_ok],
                         y_hefg_all[efg_ok], y_aefg_all[efg_ok], w_f,
                         n_teams, prior_efg_o, prior_efg_d, 50.5, 1.4, alpha=factor_alpha,
+                        d1_team_mask=d1_team_mask,
                     )
                 tov_ok = hist_mask & np.isfinite(y_htov_all) & np.isfinite(y_atov_all)
                 if np.sum(tov_ok) >= 10:
@@ -362,6 +373,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                         h_idx_all[tov_ok], a_idx_all[tov_ok], is_hc_all[tov_ok],
                         y_htov_all[tov_ok], y_atov_all[tov_ok], w_f,
                         n_teams, prior_tov_o, prior_tov_d, 18.0, -0.5, alpha=factor_alpha,
+                        d1_team_mask=d1_team_mask,
                     )
                 orb_ok = hist_mask & np.isfinite(y_horb_all) & np.isfinite(y_aorb_all)
                 if np.sum(orb_ok) >= 10:
@@ -370,6 +382,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                         h_idx_all[orb_ok], a_idx_all[orb_ok], is_hc_all[orb_ok],
                         y_horb_all[orb_ok], y_aorb_all[orb_ok], w_f,
                         n_teams, prior_orb_o, prior_orb_d, 29.0, 0.8, alpha=factor_alpha,
+                        d1_team_mask=d1_team_mask,
                     )
                 last_solve_day = day_val
 
@@ -469,10 +482,12 @@ def compute_walkforward_opponent_adjusted_ratings(
                 h_idx_all[final_mask], a_idx_all[final_mask], is_hc_all[final_mask],
                 y_ho_all[final_mask], y_ao_all[final_mask], w_end,
                 n_teams, prior_o, prior_d, prev_mu_eff, prev_hca, alpha=eff_alpha,
+                d1_team_mask=d1_team_mask,
             )
             end_t, end_mu_t = _solve_tempo_ridge(
                 h_idx_all[final_mask], a_idx_all[final_mask], y_pace_all[final_mask], w_end,
                 n_teams, prior_t, prev_mu_tempo, alpha=tempo_alpha,
+                d1_team_mask=d1_team_mask,
             )
             efg_ok = final_mask & np.isfinite(y_hefg_all) & np.isfinite(y_aefg_all)
             end_efg_o, end_efg_d = prior_efg_o.copy(), prior_efg_d.copy()
@@ -482,6 +497,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                     y_hefg_all[efg_ok], y_aefg_all[efg_ok],
                     np.exp(-decay_lambda * (max_day - g_days[efg_ok])),
                     n_teams, prior_efg_o, prior_efg_d, 50.5, 1.4, alpha=factor_alpha,
+                    d1_team_mask=d1_team_mask,
                 )
             tov_ok = final_mask & np.isfinite(y_htov_all) & np.isfinite(y_atov_all)
             end_tov_o, end_tov_d = prior_tov_o.copy(), prior_tov_d.copy()
@@ -491,6 +507,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                     y_htov_all[tov_ok], y_atov_all[tov_ok],
                     np.exp(-decay_lambda * (max_day - g_days[tov_ok])),
                     n_teams, prior_tov_o, prior_tov_d, 18.0, -0.5, alpha=factor_alpha,
+                    d1_team_mask=d1_team_mask,
                 )
             orb_ok = final_mask & np.isfinite(y_horb_all) & np.isfinite(y_aorb_all)
             end_orb_o, end_orb_d = prior_orb_o.copy(), prior_orb_d.copy()
@@ -500,6 +517,7 @@ def compute_walkforward_opponent_adjusted_ratings(
                     y_horb_all[orb_ok], y_aorb_all[orb_ok],
                     np.exp(-decay_lambda * (max_day - g_days[orb_ok])),
                     n_teams, prior_orb_o, prior_orb_d, 29.0, 0.8, alpha=factor_alpha,
+                    d1_team_mask=d1_team_mask,
                 )
 
             end_em = end_o + end_d

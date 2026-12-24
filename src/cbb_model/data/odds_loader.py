@@ -339,7 +339,8 @@ def fetch_live_espn_slate(date_str: str | None = None, *, timeout: int = 12) -> 
     """Fetch today's (or target YYYY-MM-DD) NCAA D1 Men's slate + live pre-game DraftKings/ESPN odds."""
     dt_compact = re.sub(r"[^0-9]", "", date_str or "")
     if len(dt_compact) != 8:
-        dt_compact = datetime.now(timezone.utc).strftime("%Y%m%d")
+        from zoneinfo import ZoneInfo
+        dt_compact = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%d")
     r = requests.get(
         ESPN_LIVE_SCOREBOARD_URL,
         params={"dates": dt_compact, "groups": "50", "limit": 500},
@@ -363,6 +364,11 @@ def fetch_live_espn_slate(date_str: str | None = None, *, timeout: int = 12) -> 
         state = str(status_t.get("state") or "pre").lower()
         venue = comp.get("venue") or {}
         v_addr = venue.get("address") or {}
+        season_type_val = (ev.get("season") or {}).get("type")
+        notes_list = comp.get("notes") or ev.get("notes") or []
+        notes_headline = " ".join(
+            str(n.get("headline") or "") for n in notes_list if isinstance(n, dict)
+        ).strip()
 
         odds_list = comp.get("odds") or []
         pregame_odds = [
@@ -410,6 +416,8 @@ def fetch_live_espn_slate(date_str: str | None = None, *, timeout: int = 12) -> 
             {
                 "game_id": int(ev["id"]),
                 "game_date": f"{dt_compact[:4]}-{dt_compact[4:6]}-{dt_compact[6:8]}",
+                "season_type": int(season_type_val) if str(season_type_val or "").isdigit() else 2,
+                "notes_headline": notes_headline,
                 "start_time_utc": str(ev.get("date") or ""),
                 "state": state,  # pre | in | post
                 "status_detail": str(status_t.get("shortDetail") or ""),

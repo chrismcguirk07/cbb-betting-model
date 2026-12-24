@@ -62,7 +62,7 @@ def _extract_latest_team_stats(panel: pd.DataFrame, target_season: int) -> dict[
         rec["consec_away"] = float(streak)
 
         for col in roll_cols:
-            s = d1_grp[col] if not d1_grp.empty else grp[col]
+            s = grp[col].where(grp["is_d1_game"].fillna(False), np.nan)
             rec[f"ewm5_{col}"] = float(s.ewm(span=5, min_periods=1).mean().iloc[-1]) if s.notna().any() else np.nan
             rec[f"ewm12_{col}"] = float(s.ewm(span=12, min_periods=1).mean().iloc[-1]) if s.notna().any() else np.nan
             rec[f"exp_{col}"] = float(s.mean()) if s.notna().any() else np.nan
@@ -71,7 +71,8 @@ def _extract_latest_team_stats(panel: pd.DataFrame, target_season: int) -> dict[
         rec["opp_fg3_luck"] = (rec["ewm12_opp_fg3_pct"] - 0.340) if np.isfinite(rec.get("ewm12_opp_fg3_pct", np.nan)) else 0.0
         rec["ft_luck"] = (rec["ewm12_ft_pct"] - 0.715) if np.isfinite(rec.get("ewm12_ft_pct", np.nan)) else 0.0
         rec["opp_ft_luck"] = (rec["ewm12_opp_ft_pct"] - 0.715) if np.isfinite(rec.get("ewm12_opp_ft_pct", np.nan)) else 0.0
-        rec["close_luck"] = float(rec.get("exp_luck_game", 0.0) or 0.0)
+        _cl = rec.get("exp_luck_game", 0.0)
+        rec["close_luck"] = float(_cl) if (_cl is not None and np.isfinite(_cl)) else 0.0
         e5n = rec.get("ewm5_net_rtg", np.nan)
         exn = rec.get("exp_net_rtg", np.nan)
         rec["form_momentum"] = float(e5n - exn) if (np.isfinite(e5n) and np.isfinite(exn)) else 0.0
@@ -225,10 +226,10 @@ def build_modeling_dataset(
     )
     games["diff_ewm5_net"] = games["h_ewm5_net_rtg"] - games["a_ewm5_net_rtg"]
     games["diff_ewm12_net"] = games["h_ewm12_net_rtg"] - games["a_ewm12_net_rtg"]
-    games["diff_ewm12_efg"] = (games["h_ewm12_efg"] - games["a_ewm12_opp_efg"]) - (games["a_ewm12_efg"] - games["h_ewm12_opp_efg"])
-    games["diff_ewm12_tov"] = (games["h_ewm12_opp_tov_pct"] - games["a_ewm12_tov_pct"]) - (games["a_ewm12_opp_tov_pct"] - games["h_ewm12_tov_pct"])
+    games["diff_ewm12_efg"] = (games["h_ewm12_efg"] - games["h_ewm12_opp_efg"]) - (games["a_ewm12_efg"] - games["a_ewm12_opp_efg"])
+    games["diff_ewm12_tov"] = (games["h_ewm12_opp_tov_pct"] - games["h_ewm12_tov_pct"]) - (games["a_ewm12_opp_tov_pct"] - games["a_ewm12_tov_pct"])
     games["diff_ewm12_orb"] = games["h_ewm12_orb_pct"] - games["a_ewm12_orb_pct"]
-    games["diff_ewm12_ftr"] = (games["h_ewm12_ftr"] - games["a_ewm12_opp_ftr"]) - (games["a_ewm12_ftr"] - games["h_ewm12_opp_ftr"])
+    games["diff_ewm12_ftr"] = (games["h_ewm12_ftr"] - games["h_ewm12_opp_ftr"]) - (games["a_ewm12_ftr"] - games["a_ewm12_opp_ftr"])
     games["diff_fg3_luck"] = games["h_fg3_luck"] - games["a_fg3_luck"]
     games["diff_opp_fg3_luck"] = games["h_opp_fg3_luck"] - games["a_opp_fg3_luck"]
     games["diff_ft_luck"] = games["h_ft_luck"] - games["a_ft_luck"]
@@ -421,7 +422,17 @@ def build_live_game_feature_row(
         "is_home_court": hc_f,
         "neutral_f": 1.0 if neutral else 0.0,
         "conf_f": 1.0 if conf_g else 0.0,
-        "is_tournament": 1.0 if (g_date.month == 3 and neutral) else 0.0,
+        "is_tournament": 1.0 if (
+            int(game.get("season_type") or 2) == 3
+            or bool(
+                __import__("re").search(
+                    r"tournament|championship|nit|classic|invitational",
+                    str(game.get("notes_headline") or ""),
+                    __import__("re").I,
+                )
+            )
+            or (g_date.month == 3 and neutral)
+        ) else 0.0,
         "hca_expected_pts": hca_expected_pts,
         "altitude_edge_kft": alt_edge,
         "is_high_altitude": 1.0 if v_alt >= 4000.0 else 0.0,
@@ -438,10 +449,10 @@ def build_live_game_feature_row(
         "sum_ret_share": h_ret + a_ret,
         "diff_ewm5_net": _g(hs, "ewm5_net_rtg") - _g(as_, "ewm5_net_rtg"),
         "diff_ewm12_net": _g(hs, "ewm12_net_rtg") - _g(as_, "ewm12_net_rtg"),
-        "diff_ewm12_efg": (_g(hs, "ewm12_efg") - _g(as_, "ewm12_opp_efg")) - (_g(as_, "ewm12_efg") - _g(hs, "ewm12_opp_efg")),
-        "diff_ewm12_tov": (_g(hs, "ewm12_opp_tov_pct") - _g(as_, "ewm12_tov_pct")) - (_g(as_, "ewm12_opp_tov_pct") - _g(hs, "ewm12_tov_pct")),
+        "diff_ewm12_efg": (_g(hs, "ewm12_efg") - _g(hs, "ewm12_opp_efg")) - (_g(as_, "ewm12_efg") - _g(as_, "ewm12_opp_efg")),
+        "diff_ewm12_tov": (_g(hs, "ewm12_opp_tov_pct") - _g(hs, "ewm12_tov_pct")) - (_g(as_, "ewm12_opp_tov_pct") - _g(as_, "ewm12_tov_pct")),
         "diff_ewm12_orb": _g(hs, "ewm12_orb_pct") - _g(as_, "ewm12_orb_pct"),
-        "diff_ewm12_ftr": (_g(hs, "ewm12_ftr") - _g(as_, "ewm12_opp_ftr")) - (_g(as_, "ewm12_ftr") - _g(hs, "ewm12_opp_ftr")),
+        "diff_ewm12_ftr": (_g(hs, "ewm12_ftr") - _g(hs, "ewm12_opp_ftr")) - (_g(as_, "ewm12_ftr") - _g(as_, "ewm12_opp_ftr")),
         "diff_fg3_luck": _g(hs, "fg3_luck", 0.0) - _g(as_, "fg3_luck", 0.0),
         "diff_opp_fg3_luck": _g(hs, "opp_fg3_luck", 0.0) - _g(as_, "opp_fg3_luck", 0.0),
         "diff_ft_luck": _g(hs, "ft_luck", 0.0) - _g(as_, "ft_luck", 0.0),

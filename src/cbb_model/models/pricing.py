@@ -42,10 +42,18 @@ def prob_to_american(prob: float | None) -> int | None:
 
 
 def kalshi_fee_per_contract(price: float, *, is_maker: bool = False) -> float:
-    """Kalshi fee formula per $1 binary contract: maker ~0.0175*p*(1-p), taker ~0.07*p*(1-p)."""
+    """Kalshi fee formula per $1 binary contract: ceil to next cent of maker 0.0175*p*(1-p) or taker 0.07*p*(1-p)."""
     p = min(max(float(price), 0.01), 0.99)
     coeff = 0.0175 if is_maker else 0.07
-    return coeff * p * (1.0 - p)
+    return math.ceil(coeff * p * (1.0 - p) * 100.0 - 1e-12) / 100.0
+
+
+def novig_fee_per_contract(price: float, *, is_maker: bool = False) -> float:
+    """Novig pre-game straight taker fee: 3% * p * (1 - p) per $1 contract."""
+    if is_maker:
+        return 0.0
+    p = min(max(float(price), 0.01), 0.99)
+    return 0.03 * p * (1.0 - p)
 
 
 def kalshi_net_ev(model_prob: float, ask_price: float, *, is_maker: bool = False) -> float:

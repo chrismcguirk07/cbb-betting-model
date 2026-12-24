@@ -99,8 +99,10 @@ def fetch_kalshi_cbb_markets(
                     n_ask = round(1.0 - y_bid, 4)
                 if n_bid is None and y_ask is not None:
                     n_bid = round(1.0 - y_ask, 4)
-                mid_yes = round(0.5 * ((y_bid or y_ask or 0.5) + (y_ask or y_bid or 0.5)), 4)
-                spread = round(max(0.0, (y_ask or mid_yes) - (y_bid or mid_yes)), 4)
+                if y_bid is None or y_ask is None or y_bid <= 0.0 or y_ask >= 1.0:
+                    continue
+                mid_yes = round(0.5 * (y_bid + y_ask), 4)
+                spread = round(max(0.0, y_ask - y_bid), 4)
                 strike = m.get("floor_strike")
                 try:
                     strike_f = float(strike) if strike is not None else None
@@ -157,28 +159,45 @@ def _kalshi_order_url(base_url: str, ticker: str, contract_side: str) -> str:
     return f"{base_url}{sep}op_market_ticker={tk}{side_q}"
 
 
+_K_DISTINGUISHING_MODIFIERS = frozenset({
+    "state", "tech", "poly", "southern", "northern", "eastern", "western",
+    "central", "monroe", "upstate", "atlantic", "international", "city", "valley",
+    "christian", "coastal", "pacific", "a", "m", "am", "baptist", "edwardsville",
+})
+
+
 def _team_match_score(espn_names: list[str], kalshi_team_norm: str, event_ticker_suffix: str) -> int:
     """Return match score (higher = stronger match) between an ESPN team and Kalshi spread market."""
     if not kalshi_team_norm:
         return 0
     best = 0
+    kt = set(kalshi_team_norm.split())
     for nm in espn_names:
         norm = normalize_cbb_team_key(nm)
         if not norm:
             continue
         if norm == kalshi_team_norm:
             return 100
-        if len(norm) >= 4 and (norm in kalshi_team_norm or kalshi_team_norm in norm):
+        tn = set(norm.split())
+        if tn.symmetric_difference(kt) & _K_DISTINGUISHING_MODIFIERS:
+            continue
+        if tn == kt:
+            best = max(best, 95)
+        elif min(len(norm), len(kalshi_team_norm)) >= 5 and (tn.issubset(kt) or kt.issubset(tn)):
             best = max(best, 75)
-        # Token overlap
-        t1, t2 = set(norm.split()), set(kalshi_team_norm.split())
-        if t1 and t2 and t1.issubset(t2):
-            best = max(best, 65)
     return best
 
 
-def _match_event_ticker_to_game(event_ticker: str, away_abbr: str, home_abbr: str, away_short: str, home_short: str) -> bool:
-    """Check if Kalshi event_ticker tail (e.g. `26DEC11TENNPUR`) matches an ESPN matchup."""
+def _match_event_ticker_to_game(
+    event_ticker: str,
+    away_abbr: str,
+    home_abbr: str,
+    away_short: str,
+    home_short: str,
+    *,
+    allow_swap: bool = True,
+) -> bool:
+    """Check if Kalshi event_ticker tail (e.g. `26DEC11TENNPUR`) exactly matches an ESPN matchup."""
     m = re.search(r"-\d{2}[A-Z]{3}\d{2}([A-Z0-9]+)$", str(event_ticker or "").upper())
     if not m:
         return False
@@ -186,26 +205,31 @@ def _match_event_ticker_to_game(event_ticker: str, away_abbr: str, home_abbr: st
     a_cands = {
         re.sub(r"[^A-Z0-9]", "", away_abbr.upper()),
         re.sub(r"[^A-Z0-9]", "", away_short.upper())[:4],
-        re.sub(r"[^A-Z0-9]", "", away_short.upper())[:3],
     }
     h_cands = {
         re.sub(r"[^A-Z0-9]", "", home_abbr.upper()),
         re.sub(r"[^A-Z0-9]", "", home_short.upper())[:4],
-        re.sub(r"[^A-Z0-9]", "", home_short.upper())[:3],
     }
     a_cands = {c for c in a_cands if len(c) >= 2}
     h_cands = {c for c in h_cands if len(c) >= 2}
     for ac in a_cands:
-        if tail.startswith(ac):
-            rem = tail[len(ac):]
-            if any(rem == hc or rem.startswith(hc[:3]) for hc in h_cands if len(hc) >= 2):
+        for hc in h_cands:
+            if tail == ac + hc:
                 return True
-    for hc in h_cands:
-        if tail.endswith(hc):
-            rem = tail[:-len(hc)]
-            if any(rem == ac or rem.startswith(ac[:3]) for ac in a_cands if len(ac) >= 2):
+            if allow_swap and tail == hc + ac:
                 return True
     return False
+
+
+def _kalshi_date_ok(ev_date: str | None, game_date: str | None) -> bool:
+    if not ev_date or not game_date:
+        return True
+    try:
+        d1 = datetime.strptime(str(ev_date)[:10], "%Y-%m-%d").date()
+        d2 = datetime.strptime(str(game_date)[:10], "%Y-%m-%d").date()
+        return abs((d1 - d2).days) <= 1
+    except ValueError:
+        return str(ev_date)[:10] == str(game_date)[:10]
 
 
 def match_kalshi_markets_to_games(
@@ -226,6 +250,7 @@ def match_kalshi_markets_to_games(
     matched: dict[int, dict[str, Any]] = {}
     for g in games:
         gid = int(g["game_id"])
+        g_date = str(g.get("game_date") or "")[:10]
         away_names = [g.get("away_short", ""), g.get("away_name", ""), g.get("away_abbr", "")]
         home_names = [g.get("home_short", ""), g.get("home_name", ""), g.get("home_abbr", "")]
         proj_margin = float(g.get("model_margin", g.get("anchored_proj_margin", 0.0)))
@@ -236,7 +261,10 @@ def match_kalshi_markets_to_games(
         # 1. Match spread event (closest to 50/50 main rung + best EV liquid rung)
         best_sp_ev_tkr: str | None = None
         for et, rungs in sp_by_event.items():
-            if not _match_event_ticker_to_game(et, g.get("away_abbr", ""), g.get("home_abbr", ""), g.get("away_short", ""), g.get("home_short", "")):
+            ev_d = rungs[0].get("event_date") if rungs else None
+            if not _kalshi_date_ok(ev_d, g_date):
+                continue
+            if not _match_event_ticker_to_game(et, g.get("away_abbr", ""), g.get("home_abbr", ""), g.get("away_short", ""), g.get("home_short", ""), allow_swap=True):
                 continue
             # Double-check via title team match
             hits = sum(
@@ -262,9 +290,9 @@ def match_kalshi_markets_to_games(
             for r in liquid_rungs:
                 hs = _team_match_score(home_names, r["team_norm"], best_sp_ev_tkr)
                 as_ = _team_match_score(away_names, r["team_norm"], best_sp_ev_tkr)
-                if max(hs, as_) < 65:
+                if max(hs, as_) < 65 or hs == as_:
                     continue
-                yes_is_home = hs >= as_
+                yes_is_home = hs > as_
                 # If YES = "Home wins by over K", that corresponds to home_spread = -K
                 # If YES = "Away wins by over K", that corresponds to home_spread = +K (away covers -K)
                 h_sp = -r["strike"] if yes_is_home else r["strike"]
@@ -279,14 +307,18 @@ def match_kalshi_markets_to_games(
 
                 if ev_y >= ev_n:
                     side_pick = "YES"
+                    is_home_pick = yes_is_home
                     team_pick = g["home_abbr"] if yes_is_home else g["away_abbr"]
+                    pick_line = -r["strike"]
                     line_label = f"{team_pick} -{r['strike']:.1f}"
                     entry_px = float(y_px or 0.5)
                     mod_p = p_yes
                     net_ev = ev_y
                 else:
                     side_pick = "NO"
+                    is_home_pick = not yes_is_home
                     team_pick = g["away_abbr"] if yes_is_home else g["home_abbr"]
+                    pick_line = r["strike"]
                     line_label = f"{team_pick} +{r['strike']:.1f}"
                     entry_px = float(n_px or 0.5)
                     mod_p = p_no
@@ -299,6 +331,8 @@ def match_kalshi_markets_to_games(
                         "event_ticker": r["event_ticker"],
                         "url": _kalshi_order_url(r["url"], r["ticker"], side_pick),
                         "contract_side": side_pick,
+                        "side": "HOME" if is_home_pick else "AWAY",
+                        "line": round(pick_line, 1),
                         "label": line_label,
                         "strike": r["strike"],
                         "entry_price": round(entry_px, 4),
@@ -314,16 +348,20 @@ def match_kalshi_markets_to_games(
             if scored_rungs:
                 kalshi_spread_best = max(scored_rungs, key=lambda x: x["net_ev_pct"])
 
-        # 2. Match total event
+        # 2. Match total event — prefer exact counterpart of matched spread ticker first
         best_tot_ev_tkr: str | None = None
-        for et in tot_by_event.keys():
-            if _match_event_ticker_to_game(et, g.get("away_abbr", ""), g.get("home_abbr", ""), g.get("away_short", ""), g.get("home_short", "")):
-                best_tot_ev_tkr = et
-                break
-        if best_tot_ev_tkr is None and best_sp_ev_tkr:
+        if best_sp_ev_tkr:
             cand_tot = best_sp_ev_tkr.replace(KALSHI_CBB_SPREAD_SERIES, KALSHI_CBB_TOTAL_SERIES)
             if cand_tot in tot_by_event:
                 best_tot_ev_tkr = cand_tot
+        if best_tot_ev_tkr is None:
+            for et, rungs in tot_by_event.items():
+                ev_d = rungs[0].get("event_date") if rungs else None
+                if not _kalshi_date_ok(ev_d, g_date):
+                    continue
+                if _match_event_ticker_to_game(et, g.get("away_abbr", ""), g.get("home_abbr", ""), g.get("away_short", ""), g.get("home_short", ""), allow_swap=True):
+                    best_tot_ev_tkr = et
+                    break
 
         kalshi_total_main = None
         kalshi_total_best = None
@@ -342,10 +380,10 @@ def match_kalshi_markets_to_games(
                 ev_o = kalshi_net_ev(p_o, y_px, is_maker=is_maker) if (y_px and 0.20 <= y_px <= 0.80) else -1.0
                 ev_u = kalshi_net_ev(p_u, n_px, is_maker=is_maker) if (n_px and 0.20 <= n_px <= 0.80) else -1.0
                 if ev_o >= ev_u:
-                    side_pick, label = "YES", f"OVER {r['strike']:.1f}"
+                    side_pick, ou_side, label = "YES", "OVER", f"OVER {r['strike']:.1f}"
                     entry_px, mod_p, net_ev = float(y_px or 0.5), p_o, ev_o
                 else:
-                    side_pick, label = "NO", f"UNDER {r['strike']:.1f}"
+                    side_pick, ou_side, label = "NO", "UNDER", f"UNDER {r['strike']:.1f}"
                     entry_px, mod_p, net_ev = float(n_px or 0.5), p_u, ev_u
                 cost = entry_px + kalshi_fee_per_contract(entry_px, is_maker=is_maker)
                 scored_tot.append(
@@ -354,6 +392,8 @@ def match_kalshi_markets_to_games(
                         "event_ticker": r["event_ticker"],
                         "url": _kalshi_order_url(r["url"], r["ticker"], side_pick),
                         "contract_side": side_pick,
+                        "side": ou_side,
+                        "line": round(r["strike"], 1),
                         "label": label,
                         "strike": r["strike"],
                         "entry_price": round(entry_px, 4),

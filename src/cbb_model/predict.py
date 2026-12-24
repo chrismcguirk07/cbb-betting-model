@@ -240,6 +240,13 @@ def build_live_cbb_slate(
             pick_line = float(h_sp) if pick_home else -float(h_sp)
             # Steam check: if we like HOME, market steaming toward HOME makes home_spread MORE negative (cur < open -> fav_sign = -1)
             open_h_sp = g.get("open_home_spread")
+            if (
+                open_h_sp is not None
+                and float(open_h_sp) * float(h_sp) < 0
+                and abs(float(open_h_sp) - float(h_sp)) >= 6.0
+            ):
+                open_h_sp = None
+                g["open_home_spread"] = None
             steam = _steam_status(
                 open_line=(float(open_h_sp) if open_h_sp is not None else None),
                 cur_line=float(h_sp),
@@ -317,6 +324,9 @@ def build_live_cbb_slate(
             raw_edge_pts = (raw_t - float(mkt_tot)) if pick_over else (float(mkt_tot) - raw_t)
             side_lbl = "OVER" if pick_over else "UNDER"
             open_tot = g.get("open_total")
+            if open_tot is not None and abs(float(open_tot) - float(mkt_tot)) >= 10.0:
+                open_tot = None
+                g["open_total"] = None
             steam = _steam_status(
                 open_line=(float(open_tot) if open_tot is not None else None),
                 cur_line=float(mkt_tot),

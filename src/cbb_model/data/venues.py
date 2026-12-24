@@ -180,6 +180,20 @@ TEAM_NAME_ALIASES: dict[str, str] = {
     "n dakota": "north dakota",
     "s dakota st": "south dakota state",
     "n dakota st": "north dakota state",
+    "s dakota state": "south dakota state",
+    "n dakota state": "north dakota state",
+    "miss st": "mississippi state",
+    "miss state": "mississippi state",
+    "penn st": "penn state",
+    "penn state": "penn state",
+    "lsu tigers": "louisiana state",
+    "louisiana state": "louisiana state",
+    "cal poly": "cal poly",
+    "cal state northridge": "cal state northridge",
+    "cal state fullerton": "cal state fullerton",
+    "cal state bakersfield": "cal state bakersfield",
+    "charleston southern": "charleston southern",
+    "usc upstate": "usc upstate",
     "s illinois": "southern illinois",
     "n illinois": "northern illinois",
     "e illinois": "eastern illinois",
@@ -200,6 +214,15 @@ TEAM_NAME_ALIASES: dict[str, str] = {
     "ga tech": "georgia tech",
     "la tech": "louisiana tech",
 }
+
+_PROTECTED_SCHOOL_TOKENS = frozenset({
+    "state", "st", "tech", "poly", "southern", "northern", "eastern", "western",
+    "central", "monroe", "upstate", "atlantic", "international", "city", "valley",
+    "christian", "coastal", "pacific", "am", "a", "m", "bakersfield", "fullerton",
+    "northridge", "lafayette", "baptist", "edwardsville", "chicago", "maryland",
+    "il", "oh", "fl", "pa", "nc", "sc", "college", "university", "univ",
+    "san", "santa", "diego", "barbara", "irvine", "riverside", "davis",
+})
 
 
 def venue_elevation_ft(city: str | None, state: str | None) -> float:
@@ -228,20 +251,29 @@ def conference_tier(conf_id: int | float | None) -> int:
 
 def normalize_cbb_team_key(name: str) -> str:
     """Normalize NCAA Men's D1 team names for reliable cross-source matching."""
-    s = str(name or "").strip().lower()
-    s = s.replace("&", " ").replace("'", "").replace(".", " ").replace("-", " ").replace("(", " ").replace(")", " ")
+    raw = str(name or "").strip().lower()
+    # Direct lookup before punctuation/st normalization handles keys like "texas a&m" / "s dakota st"
+    raw_clean = re.sub(r"[.'()\-]+", " ", raw)
+    raw_clean = re.sub(r"\s+", " ", raw_clean).strip()
+    if raw_clean in TEAM_NAME_ALIASES:
+        return TEAM_NAME_ALIASES[raw_clean]
+    s = raw.replace("&", " ").replace("'", "").replace(".", " ").replace("-", " ").replace("(", " ").replace(")", " ")
     s = re.sub(r"\bst\b", "state", s)
     # Restore "saint" when "st" was at the start (e.g. "st johns" -> "saint johns")
     s = re.sub(r"^state\s+", "saint ", s)
     s = re.sub(r"\s+", " ", s).strip()
     if s in TEAM_NAME_ALIASES:
         return TEAM_NAME_ALIASES[s]
-    # Also try stripping trailing mascot tokens for direct alias match
+    # Also try stripping trailing mascot tokens only if none are distinguishing school tokens
     parts = s.split()
     if len(parts) >= 2:
         for cut in (1, 2):
             if len(parts) > cut:
-                prefix = " ".join(parts[:-cut])
+                stripped = parts[:-cut]
+                suffix = parts[-cut:]
+                if any(tok in _PROTECTED_SCHOOL_TOKENS for tok in suffix):
+                    continue
+                prefix = " ".join(stripped)
                 if prefix in TEAM_NAME_ALIASES:
                     return TEAM_NAME_ALIASES[prefix]
     return s

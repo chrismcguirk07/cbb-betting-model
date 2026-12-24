@@ -727,27 +727,35 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       window._toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
     }
 
-    // Exact closed-form Student-t (df=10) CDF — matches cbb_live.py to machine precision
-    function studentT10Cdf(tVal) {
-      const x = Number(tVal) / Math.sqrt(10.0);
+    // Exact closed-form Student-t (df=14) CDF — matches pricing.py & cbb_live.py to machine precision
+    function studentT14Cdf(tVal) {
+      const x = Number(tVal) / Math.sqrt(14.0);
       const u = 1.0 / (x * x + 1.0);
-      const poly = 1.0 + 0.5 * u + (3.0 / 8.0) * (u ** 2) + (15.0 / 48.0) * (u ** 3) + (105.0 / 384.0) * (u ** 4);
+      const poly = (
+        1.0
+        + 0.5 * u
+        + (3.0 / 8.0) * (u ** 2)
+        + (5.0 / 16.0) * (u ** 3)
+        + (35.0 / 128.0) * (u ** 4)
+        + (63.0 / 256.0) * (u ** 5)
+        + (231.0 / 1024.0) * (u ** 6)
+      );
       const val = 0.5 + 0.5 * (x * Math.sqrt(u)) * poly;
       return Math.max(1e-6, Math.min(1.0 - 1e-6, val));
     }
 
     function marginCoverProbs(projMargin, homeSpread, sigma) {
-      const sig = Math.max(Number(sigma || 10.8), 3.0);
-      const scale = sig * Math.sqrt(8.0 / 10.0);
+      const sig = Math.max(Number(sigma || 10.6), 3.0);
+      const scale = sig * Math.sqrt(12.0 / 14.0);
       const thresh = -Number(homeSpread);
       const isInt = Math.abs(thresh - Math.round(thresh)) < 1e-6;
       if (isInt) {
-        const pH = 1.0 - studentT10Cdf((thresh + 0.5 - projMargin) / scale);
-        const pA = studentT10Cdf((thresh - 0.5 - projMargin) / scale);
+        const pH = 1.0 - studentT14Cdf((thresh + 0.5 - projMargin) / scale);
+        const pA = studentT14Cdf((thresh - 0.5 - projMargin) / scale);
         const denom = Math.max(1e-6, pH + pA);
         return { pHome: pH / denom, pAway: pA / denom };
       }
-      const pH = 1.0 - studentT10Cdf((thresh - projMargin) / scale);
+      const pH = 1.0 - studentT14Cdf((thresh - projMargin) / scale);
       return { pHome: pH, pAway: 1.0 - pH };
     }
 
